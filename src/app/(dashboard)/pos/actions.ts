@@ -11,6 +11,8 @@ interface CartItemInput {
   quantity: number;
   specification?: string;
   isComplement?: boolean;
+  category?: string;
+  categories?: string[];
 }
 
 export async function submitInvoice(
@@ -85,6 +87,8 @@ export async function submitInvoice(
                   price: item.price,
                   quantity: item.quantity,
                   total: item.price * item.quantity,
+                  category: item.category || (item.categories && item.categories[0]) || null,
+                  categories: item.categories || (item.category ? [item.category] : []),
                 })),
               },
             },
@@ -100,9 +104,8 @@ export async function submitInvoice(
         });
 
         const sequenceNo = updatedBranch.invoiceSequence;
-        const branchPrefix = updatedBranch.name.substring(0, 4).replace(/\s/g, "").toUpperCase();
-        const invoiceId = `${branchPrefix}-INV-${sequenceNo}`;
-        const invoiceIdTrack = invoiceId;
+        const invoiceId = String(sequenceNo);
+        const invoiceIdTrack = String(sequenceNo);
 
         inv = await tx.invoice.create({
           data: {
@@ -126,15 +129,39 @@ export async function submitInvoice(
                 price: item.price,
                 quantity: item.quantity,
                 total: item.price * item.quantity,
+                category: item.category || (item.categories && item.categories[0]) || null,
+                categories: item.categories || (item.category ? [item.category] : []),
               })),
             },
           },
         });
       }
 
-      // Link existing KOT if specified or find active KOT for this table
+      // Link ALL existing KOTs for this table/order to the final invoice
       let linkedKot = false;
+      const targetTable = (tableNo && tableNo.trim()) || "";
+
       if (existingKotId) {
+        const existingKot = await tx.kOT.findUnique({
+          where: { id: existingKotId },
+          select: { tableNo: true, branchId: true },
+        });
+        const table = targetTable || existingKot?.tableNo || "";
+        if (table) {
+          const matchingKots = await tx.kOT.updateMany({
+            where: {
+              branchId: existingKot?.branchId || branchId,
+              tableNo: table,
+              invoiceMongoId: null,
+            },
+            data: {
+              invoiceMongoId: inv.id,
+              invoiceId: inv.invoiceId,
+              status: "SERVED",
+            },
+          });
+          if (matchingKots.count > 0) linkedKot = true;
+        }
         await tx.kOT.update({
           where: { id: existingKotId },
           data: {
@@ -144,11 +171,11 @@ export async function submitInvoice(
           },
         });
         linkedKot = true;
-      } else if (tableNo && tableNo.trim() !== "") {
+      } else if (targetTable !== "") {
         const matchingKots = await tx.kOT.updateMany({
           where: {
             branchId,
-            tableNo: tableNo.trim(),
+            tableNo: targetTable,
             invoiceMongoId: null,
           },
           data: {
@@ -276,6 +303,8 @@ export async function submitKOT(
             name: item.name,
             quantity: item.quantity,
             notes: notes || item.specification || "",
+            category: item.category || (item.categories && item.categories[0]) || null,
+            categories: item.categories || (item.category ? [item.category] : []),
           })),
         },
       },
@@ -332,36 +361,112 @@ export async function updateKOT(
 
     const existingKOT = await prisma.kOT.findUnique({
       where: { id: kotId },
-      include: { branch: true },
+      include: { branch: true, items: true },
     });
 
     if (!existingKOT) {
       return { success: false, error: "KOT not found in database." };
     }
 
-    const updatedKOT = await prisma.$transaction(async (tx) => {
-      await tx.kOTItem.deleteMany({
-        where: { kotId },
+    // Determine newly added items (delta compared to items in existingKOT)
+    const newItems: CartItemInput[] = [];
+
+    for (const item of items) {
+      const existing = existingKOT.items.find(
+        (it) =>
+          (item.productId && it.productId === item.productId) ||
+          it.name.trim().toLowerCase() === item.name.trim().toLowerCase()
+      );
+
+      if (!existing) {
+        newItems.push(item);
+      } else if (item.quantity > existing.quantity) {
+        newItems.push({
+          ...item,
+          quantity: item.quantity - existing.quantity,
+        });
+      }
+    }
+
+    const branchId = existingKOT.branchId;
+
+    // If new items were added, create a separate new KOT preserving previous KOT
+    if (newItems.length > 0) {
+      const result = await prisma.$transaction(async (tx) => {
+        const updatedBranch = await tx.branch.update({
+          where: { id: branchId },
+          data: { kotSequence: { increment: 1 } },
+        });
+
+        const sequenceNo = updatedBranch.kotSequence;
+        const branchPrefix = updatedBranch.name.substring(0, 4).replace(/\s/g, "").toUpperCase();
+        const newKotNo = `${branchPrefix}-KOT-${sequenceNo}`;
+
+        const newKot = await tx.kOT.create({
+          data: {
+            kotNo: newKotNo,
+            branchId,
+            tableNo: tableNo.trim(),
+            status: "PENDING",
+            items: {
+              create: newItems.map((item) => ({
+                productId: item.productId,
+                name: item.name,
+                quantity: item.quantity,
+                notes: notes || item.specification || "",
+                category: item.category || (item.categories && item.categories[0]) || null,
+                categories: item.categories || (item.category ? [item.category] : []),
+              })),
+            },
+          },
+          include: {
+            items: true,
+            branch: true,
+          },
+        });
+
+        if (existingKOT.tableNo !== tableNo.trim()) {
+          await tx.kOT.update({
+            where: { id: kotId },
+            data: { tableNo: tableNo.trim() },
+          });
+        }
+
+        return { newKot, branch: updatedBranch };
       });
 
-      return tx.kOT.update({
-        where: { id: kotId },
-        data: {
-          tableNo: tableNo.trim(),
-          items: {
-            create: items.map((item) => ({
-              productId: item.productId,
-              name: item.name,
-              quantity: item.quantity,
-              notes: notes || item.specification || "",
-            })),
-          },
+      revalidatePath("/pos");
+      revalidatePath("/management/kots");
+
+      return {
+        success: true,
+        kotNo: result.newKot.kotNo,
+        isNewKOT: true,
+        kot: {
+          id: result.newKot.id,
+          kotNo: result.newKot.kotNo,
+          tableNo: result.newKot.tableNo,
+          items: result.newKot.items,
+          status: result.newKot.status,
+          createdAt: result.newKot.createdAt.toISOString(),
+          branchName: result.branch.name,
+          branchAddress: `${result.branch.street}, ${result.branch.city}`,
+          branchPhone: result.branch.phone,
+          cashier: user.name,
         },
-        include: {
-          items: true,
-          branch: true,
-        },
-      });
+      };
+    }
+
+    // No new items added, update table number if changed and retain KOT
+    const updatedKOT = await prisma.kOT.update({
+      where: { id: kotId },
+      data: {
+        tableNo: tableNo.trim(),
+      },
+      include: {
+        items: true,
+        branch: true,
+      },
     });
 
     revalidatePath("/pos");
@@ -370,6 +475,7 @@ export async function updateKOT(
     return {
       success: true,
       kotNo: updatedKOT.kotNo,
+      isNewKOT: false,
       kot: {
         id: updatedKOT.id,
         kotNo: updatedKOT.kotNo,
@@ -458,6 +564,8 @@ export async function holdBill(
                   price: item.price,
                   quantity: item.quantity,
                   total: item.price * item.quantity,
+                  category: item.category || (item.categories && item.categories[0]) || null,
+                  categories: item.categories || (item.category ? [item.category] : []),
                 })),
               },
             },
@@ -479,8 +587,7 @@ export async function holdBill(
       where: { id: branchId },
       data: { invoiceSequence: { increment: 1 } },
     });
-    const branchPrefix = updatedBranch.name.substring(0, 4).replace(/\s/g, "").toUpperCase();
-    const invoiceId = `${branchPrefix}-HOLD-${updatedBranch.invoiceSequence}`;
+    const invoiceId = String(updatedBranch.invoiceSequence);
 
     const heldInvoice = await prisma.invoice.create({
       data: {
@@ -504,6 +611,8 @@ export async function holdBill(
             price: item.price,
             quantity: item.quantity,
             total: item.price * item.quantity,
+            category: item.category || (item.categories && item.categories[0]) || null,
+            categories: item.categories || (item.category ? [item.category] : []),
           })),
         },
       },

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Printer, Radio, ChefHat, Receipt } from "lucide-react";
 import PrinterModal from "./_components/PrinterModal";
 import PrinterTable from "./_components/PrinterTable";
+import RefreshButton from "@/app/(dashboard)/_components/RefreshButton";
 
 export const revalidate = 0;
 
@@ -63,7 +64,10 @@ export default async function PrintersManagementPage() {
           </div>
         </div>
 
-        <PrinterModal branches={branches} />
+        <div className="flex items-center gap-3">
+          <RefreshButton label="Refresh Stations" title="Refresh registered printer stations" />
+          <PrinterModal branches={branches} />
+        </div>
       </div>
 
       {/* Summary KPI Cards */}

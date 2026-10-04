@@ -93,7 +93,7 @@ export default async function PublicOrderPage({ searchParams }: PageProps) {
               type="text"
               name="id"
               defaultValue={orderNo}
-              placeholder="Enter your Invoice ID (e.g. DELI-ONL-1001)..."
+              placeholder="Enter your Invoice ID (e.g. 1523)..."
               className="w-full pl-10 pr-4 py-3 bg-zinc-950 border border-zinc-850 rounded-xl text-white placeholder-zinc-700 text-xs focus:outline-none focus:border-amber-500/50"
             />
           </div>

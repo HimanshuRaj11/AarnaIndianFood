@@ -15,11 +15,26 @@ export async function createProduct(formData: FormData) {
     const code = formData.get("code") as string;
     const price = Number(formData.get("price"));
     const description = formData.get("description") as string;
-    const category = formData.get("category") as string;
+    const categoryInput = formData.get("category") as string;
+    const categoriesRaw = formData.get("categories") as string;
     const branchId = formData.get("branchId") as string; // Optional (empty means global)
 
-    if (!name || !code || price === undefined || !category) {
-      return { success: false, error: "Missing required fields." };
+    let categoriesList: string[] = [];
+    if (categoriesRaw) {
+      try {
+        const parsed = JSON.parse(categoriesRaw);
+        if (Array.isArray(parsed)) categoriesList = parsed.filter(Boolean);
+      } catch (e) {
+        categoriesList = categoriesRaw.split(",").map((c) => c.trim()).filter(Boolean);
+      }
+    }
+    if (categoryInput && !categoriesList.includes(categoryInput)) {
+      categoriesList.unshift(categoryInput);
+    }
+    const primaryCategory = categoriesList[0] || categoryInput || "Uncategorized";
+
+    if (!name || !code || price === undefined || categoriesList.length === 0) {
+      return { success: false, error: "Missing required fields (Name, Code, Price, or Category)." };
     }
 
     // Check if code already exists
@@ -36,7 +51,8 @@ export async function createProduct(formData: FormData) {
         code: code.trim().toUpperCase(),
         price,
         description: description || null,
-        category,
+        category: primaryCategory,
+        categories: categoriesList,
         branchId: branchId || null,
         isAvailable: true,
       },
@@ -61,12 +77,27 @@ export async function updateProduct(id: string, formData: FormData) {
     const code = formData.get("code") as string;
     const price = Number(formData.get("price"));
     const description = formData.get("description") as string;
-    const category = formData.get("category") as string;
+    const categoryInput = formData.get("category") as string;
+    const categoriesRaw = formData.get("categories") as string;
     const branchId = formData.get("branchId") as string; // Optional (empty means global)
     const isAvailable = formData.get("isAvailable") === "true";
 
-    if (!name || !code || price === undefined || !category) {
-      return { success: false, error: "Missing required fields." };
+    let categoriesList: string[] = [];
+    if (categoriesRaw) {
+      try {
+        const parsed = JSON.parse(categoriesRaw);
+        if (Array.isArray(parsed)) categoriesList = parsed.filter(Boolean);
+      } catch (e) {
+        categoriesList = categoriesRaw.split(",").map((c) => c.trim()).filter(Boolean);
+      }
+    }
+    if (categoryInput && !categoriesList.includes(categoryInput)) {
+      categoriesList.unshift(categoryInput);
+    }
+    const primaryCategory = categoriesList[0] || categoryInput || "Uncategorized";
+
+    if (!name || !code || price === undefined || categoriesList.length === 0) {
+      return { success: false, error: "Missing required fields (Name, Code, Price, or Category)." };
     }
 
     // Check if code already exists on another product
@@ -87,7 +118,8 @@ export async function updateProduct(id: string, formData: FormData) {
         code: code.trim().toUpperCase(),
         price,
         description: description || null,
-        category,
+        category: primaryCategory,
+        categories: categoriesList,
         branchId: branchId || null,
         isAvailable,
       },

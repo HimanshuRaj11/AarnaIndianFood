@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import CompanySettingsForm from "./_components/CompanySettingsForm";
+import RefreshButton from "@/app/(dashboard)/_components/RefreshButton";
 
 export default async function CompanyPage() {
   const admin = await getCurrentUser();
@@ -20,11 +21,14 @@ export default async function CompanyPage() {
 
   return (
     <div className="p-6 md:p-8 space-y-8 max-w-4xl mx-auto">
-      <div className="border-b border-zinc-800/80 pb-6">
-        <h1 className="text-3xl font-extrabold tracking-tight text-white">Company Configuration</h1>
-        <p className="text-zinc-400 text-sm mt-1">
-          Manage corporate billing rules, address defaults, logos, and currency symbols across all branches.
-        </p>
+      <div className="border-b border-zinc-800/80 pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight text-white">Company Configuration</h1>
+          <p className="text-zinc-400 text-sm mt-1">
+            Manage corporate billing rules, address defaults, logos, and currency symbols across all branches.
+          </p>
+        </div>
+        <RefreshButton label="Refresh Details" title="Refresh company configuration" />
       </div>
 
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">

@@ -1,4 +1,5 @@
 import React from "react";
+import Link from "next/link";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -202,6 +203,13 @@ export default async function ProfilePage() {
                 <Receipt className="w-4.5 h-4.5 text-amber-500" />
                 <span>My Transaction History</span>
               </h3>
+              <Link
+                href="/management/invoices"
+                className="text-xs font-semibold text-amber-500 hover:text-amber-400 flex items-center gap-1 transition-colors"
+              >
+                <span>Full Console</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
             
             <div className="max-h-[300px] overflow-y-auto scrollbar-thin">

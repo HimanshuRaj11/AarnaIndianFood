@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import BranchTable from "./_components/BranchTable";
 import BranchModal from "./_components/BranchModal";
+import RefreshButton from "@/app/(dashboard)/_components/RefreshButton";
 
 export default async function BranchesPage() {
   const admin = await getCurrentUser();
@@ -30,7 +31,10 @@ export default async function BranchesPage() {
             Configure restaurant outlets, thermal printer names, and invoice sequences.
           </p>
         </div>
-        <BranchModal />
+        <div className="flex items-center gap-3">
+          <RefreshButton label="Refresh Outlets" title="Refresh branch listings" />
+          <BranchModal />
+        </div>
       </div>
 
       <div className="space-y-4">

@@ -58,3 +58,38 @@ export interface OfferLetterData {
   probationPeriod: string;
   deadlineDate: string;
 }
+
+export interface BankReferenceData {
+  employeeSalutation: "Mr." | "Ms." | "Mrs.";
+  employeeName: string;
+  designation: string;
+  department?: string;
+  employeeId?: string;
+  bankName: string;
+  bankBranchAddress: string;
+  letterDate: string;
+  signatoryName: string;
+  signatoryDesignation: string;
+  signatoryPhone: string;
+  signatoryEmail: string;
+}
+
+export interface ExperienceLetterData {
+  employeeSalutation: "Mr." | "Ms." | "Mrs.";
+  employeeName: string;
+  designation: string;
+  department: string;
+  employeeId?: string;
+  employmentType: "Full-Time" | "Part-Time" | "Contract";
+  startDate: string;
+  endDate: string;
+  letterDate: string;
+  responsibilitiesSummary: string;
+  conductRemarks: string;
+  signatoryName: string;
+  signatoryDesignation: string;
+  signatoryPhone: string;
+  signatoryEmail: string;
+}
+
+

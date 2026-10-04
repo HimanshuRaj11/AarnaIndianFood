@@ -10,6 +10,7 @@ interface CartItem {
   price: number;
   quantity: number;
   isComplement: boolean;
+  selectedForKot?: boolean;
 }
 
 interface EditProductDetailsModalProps {

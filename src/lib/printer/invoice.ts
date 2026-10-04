@@ -156,7 +156,9 @@ export function generateInvoice(invoice: any, companyFromRedux?: any): Uint8Arra
   encoder.line("");
 
   // Tax Invoice Metadata
-  const invoiceNumber = invoice?.invoiceId || invoice?.invoiceNo || invoice?.id || "INV";
+  const rawInvoiceId = String(invoice?.invoiceId || invoice?.invoiceNo || invoice?.id || "");
+  const matchDigits = rawInvoiceId.match(/(\d+)$/);
+  const invoiceNumber = matchDigits ? matchDigits[1] : (rawInvoiceId.replace(/\D/g, "") || rawInvoiceId || "1001");
   encoder.bold(true).line(centerText(`TAX INVOICE: ${invoiceNumber}`));
   encoder.bold(false).line(centerText(`DATE: ${formattedDate}`));
   

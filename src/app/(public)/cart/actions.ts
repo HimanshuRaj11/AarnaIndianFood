@@ -7,6 +7,8 @@ interface CartItemInput {
   name: string;
   price: number;
   quantity: number;
+  category?: string;
+  categories?: string[];
 }
 
 export async function submitOnlineOrder(
@@ -53,9 +55,8 @@ export async function submitOnlineOrder(
     });
 
     const sequenceNo = updatedBranch.invoiceSequence;
-    const branchPrefix = updatedBranch.name.substring(0, 4).replace(/\s/g, "").toUpperCase();
-    const invoiceId = `${branchPrefix}-ONL-${sequenceNo}`;
-    const invoiceIdTrack = invoiceId;
+    const invoiceId = String(sequenceNo);
+    const invoiceIdTrack = String(sequenceNo);
 
     // Calculate totals
     const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -64,7 +65,7 @@ export async function submitOnlineOrder(
     const total = Math.round((subtotal + taxAmount) * 100) / 100;
 
     // Create KOT Sequence Number
-    const kotNo = `${branchPrefix}-KOT-${updatedBranch.kotSequence}`;
+    const kotNo = String(updatedBranch.kotSequence);
 
     const invoice = await prisma.$transaction(async (tx) => {
       // Create Invoice
@@ -90,6 +91,8 @@ export async function submitOnlineOrder(
               price: item.price,
               quantity: item.quantity,
               total: item.price * item.quantity,
+              category: item.category || (item.categories && item.categories[0]) || null,
+              categories: item.categories || (item.category ? [item.category] : []),
             })),
           },
         },
@@ -110,6 +113,8 @@ export async function submitOnlineOrder(
               name: item.name,
               quantity: item.quantity,
               notes: "Online customer order",
+              category: item.category || (item.categories && item.categories[0]) || null,
+              categories: item.categories || (item.category ? [item.category] : []),
             })),
           },
         },

@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Building2, Printer, RefreshCw, Receipt, ChefHat } from "lucide-react";
+import RefreshButton from "@/app/(dashboard)/_components/RefreshButton";
 
 export interface PrinterStationItem {
   id: string;
@@ -179,6 +180,9 @@ export default function TopHeader({
             </span>
           </div>
         )}
+
+        {/* Dynamic Page Refresh Button */}
+        <RefreshButton size="sm" label="Refresh" title="Refresh POS active table and catalog data" />
       </div>
     </div>
   );

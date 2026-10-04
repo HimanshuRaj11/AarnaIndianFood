@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import CategoryTable from "./_components/CategoryTable";
 import CategoryModal from "./_components/CategoryModal";
+import RefreshButton from "@/app/(dashboard)/_components/RefreshButton";
 
 export default async function CategoriesPage() {
   const admin = await getCurrentUser();
@@ -30,7 +31,10 @@ export default async function CategoriesPage() {
             Create, update, and manage categories for organizing your restaurant menu items.
           </p>
         </div>
-        <CategoryModal />
+        <div className="flex items-center gap-3">
+          <RefreshButton label="Refresh Categories" title="Refresh category listings" />
+          <CategoryModal />
+        </div>
       </div>
 
       <div className="space-y-4">

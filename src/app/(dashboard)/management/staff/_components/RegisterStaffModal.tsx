@@ -17,6 +17,7 @@ export default function RegisterStaffModal({ branches }: RegisterStaffModalProps
   const [isOpen, setIsOpen] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<"ADMIN" | "MANAGER" | "STAFF" | "OWNER">("STAFF");
   const [branchId, setBranchId] = useState(branches[0]?.id || "");
@@ -33,6 +34,7 @@ export default function RegisterStaffModal({ branches }: RegisterStaffModalProps
     const formData = new FormData();
     formData.append("name", name);
     formData.append("email", email);
+    formData.append("phone", phone);
     formData.append("password", password);
     formData.append("role", role);
     formData.append("branchId", branchId);
@@ -44,6 +46,7 @@ export default function RegisterStaffModal({ branches }: RegisterStaffModalProps
     if (res?.success) {
       setName("");
       setEmail("");
+      setPhone("");
       setPassword("");
       setRole("STAFF");
       setBranchId(branches[0]?.id || "");
@@ -108,6 +111,17 @@ export default function RegisterStaffModal({ branches }: RegisterStaffModalProps
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full px-4.5 py-2.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-white placeholder-zinc-650 text-sm focus:outline-none focus:border-amber-500/50 transition-all"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-zinc-300 uppercase block">Phone Number (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. +592 675-0093"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full px-4.5 py-2.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-white placeholder-zinc-600 text-sm focus:outline-none focus:border-amber-500/50 transition-all"
                 />
               </div>
 

@@ -47,21 +47,21 @@ export default function DashboardNav({ role, userName }: DashboardNavProps) {
   const navItems = [
     { name: "POS Billing", href: "/pos", icon: Utensils },
     { name: "Overview", href: "/overview", icon: LayoutDashboard },
+    { name: "Invoices & Billing", href: "/management/invoices", icon: Receipt },
     { name: "My Profile", href: "/profile", icon: User },
     { name: "Data Summary", href: "/management/data-summary", icon: BarChart2 },
   ];
 
   if (role === "ADMIN" || role === "MANAGER" || role === "OWNER") {
     navItems.push(
-      { name: "Documents", href: "/management/document", icon: FileText }
+      { name: "Documents", href: "/management/document", icon: FileText },
+      { name: "Staff Directory", href: "/management/staff", icon: Users }
     );
   }
 
   if (role === "ADMIN" || role === "OWNER") {
     navItems.push(
-      { name: "Invoices & Billing", href: "/management/invoices", icon: Receipt },
       { name: "KOT History Logs", href: "/management/kots", icon: ChefHat },
-      { name: "Staff Directory", href: "/management/staff", icon: Users },
       { name: "Branch Mappings", href: "/management/branches", icon: Building2 },
       { name: "Printer Stations", href: "/management/printers", icon: Printer },
       { name: "Menu Catalog", href: "/management/products", icon: BookOpen },

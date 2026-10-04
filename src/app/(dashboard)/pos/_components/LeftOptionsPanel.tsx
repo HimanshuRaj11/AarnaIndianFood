@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Sparkles, FolderOpen, ChefHat } from "lucide-react";
+import { Sparkles, FolderOpen } from "lucide-react";
 import { usePOSStore } from "@/lib/store";
 
 interface LeftOptionsPanelProps {
@@ -19,8 +19,8 @@ interface LeftOptionsPanelProps {
   setDiscountValue: (val: number) => void;
   heldOrdersCount: number;
   setShowHeldModal: (val: boolean) => void;
-  handleKOT: () => void;
-  loading: boolean;
+  handleKOT?: () => void;
+  loading?: boolean;
   billType: "BILL" | "KOT";
   setBillType: (val: "BILL" | "KOT") => void;
   isEditingKOT?: boolean;
@@ -139,16 +139,6 @@ export default function LeftOptionsPanel({
           </div>
         </div>
 
-        {/* Direct KOT send / update button */}
-        <button
-          type="button"
-          onClick={handleKOT}
-          disabled={loading}
-          className="w-full py-2 bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 text-amber-400 font-extrabold rounded-lg text-[9px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 shadow-sm"
-        >
-          <ChefHat className="w-3.5 h-3.5 text-amber-400" />
-          <span>{isEditingKOT ? "Update KOT & Print" : "Send KOT to Kitchen"}</span>
-        </button>
       </div>
 
       {/* Bill Discounting Options */}

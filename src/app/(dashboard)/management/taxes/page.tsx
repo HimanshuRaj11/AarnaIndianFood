@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import TaxTable from "./_components/TaxTable";
 import TaxModal from "./_components/TaxModal";
+import RefreshButton from "@/app/(dashboard)/_components/RefreshButton";
 
 export default async function TaxesPage() {
   const admin = await getCurrentUser();
@@ -30,7 +31,10 @@ export default async function TaxesPage() {
             Setup VAT, GST, or other sales taxes to be computed during POS checkouts.
           </p>
         </div>
-        <TaxModal />
+        <div className="flex items-center gap-3">
+          <RefreshButton label="Refresh Taxes" title="Refresh tax configurations" />
+          <TaxModal />
+        </div>
       </div>
 
       <div className="space-y-4">

@@ -19,7 +19,7 @@ const staffSchema = z.object({
 export async function registerStaffMember(prevState: any, formData: FormData) {
   try {
     const admin = await getCurrentUser();
-    if (!admin || admin.role !== "ADMIN") {
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
       return { success: false, error: "Unauthorized: Only Admins can register new members." };
     }
 
@@ -28,6 +28,7 @@ export async function registerStaffMember(prevState: any, formData: FormData) {
     const password = formData.get("password") as string;
     const role = formData.get("role") as string;
     const branchId = formData.get("branchId") as string;
+    const phone = ((formData.get("phone") as string) || "").trim() || null;
     const department = (formData.get("department") as string) || null;
     const designation = (formData.get("designation") as string) || null;
 
@@ -57,6 +58,7 @@ export async function registerStaffMember(prevState: any, formData: FormData) {
         passwordHash,
         role: role as any,
         branchId,
+        phone,
         department,
         designation,
       },
@@ -70,10 +72,87 @@ export async function registerStaffMember(prevState: any, formData: FormData) {
   }
 }
 
+export async function updateStaffMember(prevState: any, formData: FormData) {
+  try {
+    const admin = await getCurrentUser();
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
+      return { success: false, error: "Unauthorized: Only Admins can edit staff details or update passwords." };
+    }
+
+    const userId = formData.get("userId") as string;
+    if (!userId) {
+      return { success: false, error: "Missing staff identifier." };
+    }
+
+    const name = (formData.get("name") as string)?.trim();
+    const email = (formData.get("email") as string)?.trim().toLowerCase();
+    const role = formData.get("role") as string;
+    const branchId = (formData.get("branchId") as string) || null;
+    const phone = ((formData.get("phone") as string) || "").trim() || null;
+    const department = ((formData.get("department") as string) || "").trim() || null;
+    const designation = ((formData.get("designation") as string) || "").trim() || null;
+    const isActive = formData.get("isActive") === "true";
+    const newPassword = ((formData.get("newPassword") as string) || "").trim();
+
+    if (!name || name.length < 2) {
+      return { success: false, error: "Name must be at least 2 characters." };
+    }
+    if (!email || !email.includes("@")) {
+      return { success: false, error: "Please enter a valid email address." };
+    }
+    if (!["ADMIN", "MANAGER", "STAFF", "OWNER"].includes(role)) {
+      return { success: false, error: "Invalid role selected." };
+    }
+
+    // Check if another user already has this email
+    const emailConflict = await prisma.user.findFirst({
+      where: {
+        email: email,
+        id: { not: userId },
+      },
+    });
+    if (emailConflict) {
+      return { success: false, error: `Email address "${email}" is already in use by another user.` };
+    }
+
+    // Build update payload
+    const updateData: any = {
+      name,
+      email,
+      role: role as any,
+      branchId: branchId || null,
+      phone,
+      department,
+      designation,
+      isActive,
+    };
+
+    // If new password is provided, validate and hash it
+    if (newPassword) {
+      if (newPassword.length < 6) {
+        return { success: false, error: "New password must be at least 6 characters long." };
+      }
+      const salt = await bcrypt.genSalt(10);
+      updateData.passwordHash = await bcrypt.hash(newPassword, salt);
+    }
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: updateData,
+    });
+
+    revalidatePath("/management/staff");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Update Staff Error:", error);
+    return { success: false, error: "An unexpected error occurred while updating staff details." };
+  }
+}
+
 export async function deleteStaffMember(userId: string) {
   try {
     const admin = await getCurrentUser();
-    if (!admin || admin.role !== "ADMIN") {
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
       return { success: false, error: "Unauthorized: Only Admins can remove members." };
     }
 
@@ -93,3 +172,4 @@ export async function deleteStaffMember(userId: string) {
     return { success: false, error: "Failed to delete staff member." };
   }
 }
+

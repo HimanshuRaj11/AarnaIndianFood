@@ -11,6 +11,7 @@ interface Product {
   code: string;
   price: number;
   category: string;
+  categories?: string[];
   isAvailable: boolean;
   branchId: string | null;
   branchName: string;
@@ -46,7 +47,11 @@ export default function ProductTable({ products, categories, branches, currencyS
   };
 
   const filteredProducts = products.filter((p) => {
-    return selectedCategory === "All" || p.category === selectedCategory;
+    return (
+      selectedCategory === "All" ||
+      p.category === selectedCategory ||
+      (p.categories && p.categories.includes(selectedCategory))
+    );
   });
 
   return (
@@ -71,7 +76,9 @@ export default function ProductTable({ products, categories, branches, currencyS
           All Items ({products.length})
         </button>
         {categories.map((cat) => {
-          const count = products.filter((p) => p.category === cat).length;
+          const count = products.filter(
+            (p) => p.category === cat || (p.categories && p.categories.includes(cat))
+          ).length;
           return (
             <button
               key={cat}
@@ -123,9 +130,16 @@ export default function ProductTable({ products, categories, branches, currencyS
                   {p.name}
                 </h3>
                 
-                <span className="text-[10px] text-zinc-550 block mt-1.5 font-bold uppercase tracking-wider">
-                  {p.category}
-                </span>
+                <div className="flex flex-wrap gap-1 mt-2">
+                  {(p.categories && p.categories.length > 0 ? p.categories : [p.category]).map((c) => (
+                    <span
+                      key={c}
+                      className="px-2 py-0.5 bg-zinc-800/90 border border-zinc-700/60 text-zinc-300 text-[9.5px] font-bold uppercase rounded-md tracking-wider"
+                    >
+                      {c}
+                    </span>
+                  ))}
+                </div>
               </div>
 
               <div className="border-t border-zinc-850/60 mt-4 pt-3.5 flex items-center justify-between">

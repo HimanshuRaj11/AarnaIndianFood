@@ -10,6 +10,7 @@ interface ProductItem {
   code: string;
   price: number;
   category: string;
+  categories?: string[];
   isAvailable: boolean;
   branchName?: string;
 }
@@ -129,10 +130,20 @@ export default function MiddleCatalogPanel({
                   {product.name}
                 </h4>
                 
-                {/* Category Tag */}
-                <span className="text-[8px] font-bold text-zinc-500 bg-zinc-950 px-2 py-0.5 rounded-full mt-1.5 inline-block uppercase tracking-wider">
-                  {product.category}
-                </span>
+                {/* Category Tags */}
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {(product.categories && product.categories.length > 0
+                    ? product.categories
+                    : [product.category]
+                  ).map((c) => (
+                    <span
+                      key={c}
+                      className="text-[8px] font-bold text-zinc-400 bg-zinc-950 border border-zinc-850 px-2 py-0.5 rounded-md inline-block uppercase tracking-wider"
+                    >
+                      {c}
+                    </span>
+                  ))}
+                </div>
 
                 {/* Admin Branch Name */}
                 {role === "ADMIN" && (

@@ -1,21 +1,35 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Receipt, FileText, Eye } from "lucide-react";
-import { CompanyInfo, PayslipData, OfferLetterData } from "./types";
+import { Receipt, FileText, Landmark, Award, Eye } from "lucide-react";
+import {
+  CompanyInfo,
+  PayslipData,
+  OfferLetterData,
+  BankReferenceData,
+  ExperienceLetterData,
+} from "./types";
 import { generatePayslipPDF } from "./pdf/generatePayslipPdf";
 import { generateOfferPDF } from "./pdf/generateOfferPdf";
+import { generateBankReferencePDF } from "./pdf/generateBankReferencePdf";
+import { generateExperiencePDF } from "./pdf/generateExperiencePdf";
 import PayslipForm from "./forms/PayslipForm";
 import OfferLetterForm from "./forms/OfferLetterForm";
+import BankReferenceForm from "./forms/BankReferenceForm";
+import ExperienceLetterForm from "./forms/ExperienceLetterForm";
 import PayslipPreview from "./preview/PayslipPreview";
 import OfferLetterPreview from "./preview/OfferLetterPreview";
+import BankReferencePreview from "./preview/BankReferencePreview";
+import ExperienceLetterPreview from "./preview/ExperienceLetterPreview";
 
 interface DocumentManagerProps {
   company: CompanyInfo | null;
 }
 
 export default function DocumentManager({ company }: DocumentManagerProps) {
-  const [activeTab, setActiveTab] = useState<"payslip" | "offer">("payslip");
+  const [activeTab, setActiveTab] = useState<"payslip" | "offer" | "bank-ref" | "experience">(
+    "payslip"
+  );
   const [logoBase64, setLogoBase64] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
 
@@ -75,6 +89,43 @@ export default function DocumentManager({ company }: DocumentManagerProps) {
     deadlineDate: "2026-08-15",
   });
 
+  // --- BANK REFERENCE LETTER FORM STATE ---
+  const [bankRefData, setBankRefData] = useState<BankReferenceData>({
+    employeeSalutation: "Mr.",
+    employeeName: "John Doe",
+    designation: "Sous Chef",
+    department: "Kitchen Operations",
+    employeeId: "EMP-2026-0045",
+    bankName: "Republic Bank (Guyana) Limited",
+    bankBranchAddress: "Water Street Branch, Georgetown, Guyana",
+    letterDate: new Date().toISOString().split("T")[0],
+    signatoryName: "Authorized Signatory",
+    signatoryDesignation: "Managing Director / Operations Head",
+    signatoryPhone: company?.phone || "+592 675-0093 / +592 759-3957",
+    signatoryEmail: company?.email || "info@aarnaindianfood.com",
+  });
+
+  // --- EXPERIENCE CERTIFICATE FORM STATE ---
+  const [expData, setExpData] = useState<ExperienceLetterData>({
+    employeeSalutation: "Mr.",
+    employeeName: "Vikram Sharma",
+    designation: "Sous Chef",
+    department: "Kitchen Operations & Culinary Production",
+    employeeId: "EMP-2024-0018",
+    employmentType: "Full-Time",
+    startDate: "2024-02-15",
+    endDate: "2026-09-30",
+    letterDate: new Date().toISOString().split("T")[0],
+    responsibilitiesSummary:
+      "Responsible for overseeing hot kitchen production, food preparation standards, culinary inventory management, authentic Indian recipe consistency, and maintaining stringent health and food safety standards.",
+    conductRemarks:
+      "During their tenure with us, they performed their responsibilities with sincere dedication, professional integrity, and leadership. Their character and conduct were found to be exemplary throughout their service.",
+    signatoryName: "Authorized Signatory",
+    signatoryDesignation: "Managing Director / Head of Operations",
+    signatoryPhone: company?.phone || "+592 675-0093 / +592 759-3957",
+    signatoryEmail: company?.email || "info@aarnaindianfood.com",
+  });
+
   const currencySymbol = company?.currencySymbol || "$";
   const currencyCode = company?.currencyCode || "GYD";
 
@@ -115,39 +166,85 @@ export default function DocumentManager({ company }: DocumentManagerProps) {
     }
   };
 
+  const handleGenerateBankRef = () => {
+    setIsGenerating(true);
+    try {
+      generateBankReferencePDF(bankRefData, company, logoBase64);
+    } catch (err) {
+      console.error("Failed to generate bank reference letter PDF:", err);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleGenerateExperience = () => {
+    setIsGenerating(true);
+    try {
+      generateExperiencePDF(expData, company, logoBase64);
+    } catch (err) {
+      console.error("Failed to generate experience certificate PDF:", err);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
       {/* LEFT COLUMN: Forms Workspace */}
       <div className="lg:col-span-6 space-y-6">
         {/* Navigation Tabs */}
-        <div className="flex bg-zinc-900 border border-zinc-800 p-1.5 rounded-xl gap-1">
+        <div className="grid grid-cols-2 sm:grid-cols-4 bg-zinc-900 border border-zinc-800 p-1.5 rounded-xl gap-1">
           <button
             onClick={() => setActiveTab("payslip")}
-            className={`flex-1 py-3.5 px-4 rounded-lg flex items-center justify-center gap-2.5 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+            className={`py-3 px-2 rounded-lg flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
               activeTab === "payslip"
                 ? "bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-md shadow-orange-500/20"
                 : "text-zinc-400 hover:text-white hover:bg-zinc-800/40"
             }`}
           >
             <Receipt className="w-4 h-4 shrink-0" />
-            <span>Pay Slip</span>
+            <span className="truncate">Pay Slip</span>
           </button>
 
           <button
             onClick={() => setActiveTab("offer")}
-            className={`flex-1 py-3.5 px-4 rounded-lg flex items-center justify-center gap-2.5 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+            className={`py-3 px-2 rounded-lg flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
               activeTab === "offer"
                 ? "bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-md shadow-orange-500/20"
                 : "text-zinc-400 hover:text-white hover:bg-zinc-800/40"
             }`}
           >
             <FileText className="w-4 h-4 shrink-0" />
-            <span>Offer Letter</span>
+            <span className="truncate">Offer</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("bank-ref")}
+            className={`py-3 px-2 rounded-lg flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+              activeTab === "bank-ref"
+                ? "bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-md shadow-orange-500/20"
+                : "text-zinc-400 hover:text-white hover:bg-zinc-800/40"
+            }`}
+          >
+            <Landmark className="w-4 h-4 shrink-0" />
+            <span className="truncate">Bank Ref</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("experience")}
+            className={`py-3 px-2 rounded-lg flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+              activeTab === "experience"
+                ? "bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-md shadow-orange-500/20"
+                : "text-zinc-400 hover:text-white hover:bg-zinc-800/40"
+            }`}
+          >
+            <Award className="w-4 h-4 shrink-0" />
+            <span className="truncate">Experience</span>
           </button>
         </div>
 
         {/* Active Tab Form */}
-        {activeTab === "payslip" ? (
+        {activeTab === "payslip" && (
           <PayslipForm
             payslipData={payslipData}
             setPayslipData={setPayslipData}
@@ -155,13 +252,37 @@ export default function DocumentManager({ company }: DocumentManagerProps) {
             isGenerating={isGenerating}
             onGenerate={handleGeneratePayslip}
           />
-        ) : (
+        )}
+
+        {activeTab === "offer" && (
           <OfferLetterForm
             offerData={offerData}
             setOfferData={setOfferData}
             currencyCode={currencyCode}
             isGenerating={isGenerating}
             onGenerate={handleGenerateOffer}
+          />
+        )}
+
+        {activeTab === "bank-ref" && (
+          <BankReferenceForm
+            bankRefData={bankRefData}
+            setBankRefData={setBankRefData}
+            isGenerating={isGenerating}
+            onGenerate={handleGenerateBankRef}
+            defaultPhone={company?.phone || undefined}
+            defaultEmail={company?.email || undefined}
+          />
+        )}
+
+        {activeTab === "experience" && (
+          <ExperienceLetterForm
+            expData={expData}
+            setExpData={setExpData}
+            isGenerating={isGenerating}
+            onGenerate={handleGenerateExperience}
+            defaultPhone={company?.phone || undefined}
+            defaultEmail={company?.email || undefined}
           />
         )}
       </div>
@@ -180,12 +301,18 @@ export default function DocumentManager({ company }: DocumentManagerProps) {
               </p>
             </div>
             <span className="px-2 py-0.5 bg-orange-500/10 border border-orange-500/30 rounded-full text-[9px] font-bold text-orange-400 uppercase tracking-wider">
-              {activeTab === "payslip" ? "Official Payslip" : "Letter Template"}
+              {activeTab === "payslip"
+                ? "Official Payslip"
+                : activeTab === "offer"
+                ? "Offer Letter"
+                : activeTab === "bank-ref"
+                ? "Bank Reference"
+                : "Experience Certificate"}
             </span>
           </div>
 
           {/* Simulated A4 Paper */}
-          {activeTab === "payslip" ? (
+          {activeTab === "payslip" && (
             <PayslipPreview
               payslipData={payslipData}
               company={company}
@@ -195,7 +322,9 @@ export default function DocumentManager({ company }: DocumentManagerProps) {
               currencySymbol={currencySymbol}
               currencyCode={currencyCode}
             />
-          ) : (
+          )}
+
+          {activeTab === "offer" && (
             <OfferLetterPreview
               offerData={offerData}
               company={company}
@@ -203,8 +332,24 @@ export default function DocumentManager({ company }: DocumentManagerProps) {
               currencyCode={currencyCode}
             />
           )}
+
+          {activeTab === "bank-ref" && (
+            <BankReferencePreview
+              bankRefData={bankRefData}
+              company={company}
+            />
+          )}
+
+          {activeTab === "experience" && (
+            <ExperienceLetterPreview
+              expData={expData}
+              company={company}
+            />
+          )}
         </div>
       </div>
     </div>
   );
 }
+
+

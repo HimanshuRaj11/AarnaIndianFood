@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { BarChart3, TrendingUp, Sparkles, Award, ShoppingBag, DollarSign } from "lucide-react";
+import RefreshButton from "@/app/(dashboard)/_components/RefreshButton";
 
 export const revalidate = 10; // Auto update statistics
 
@@ -54,7 +55,14 @@ export default async function DataSummaryPage() {
       category: true,
     },
   });
-  const productCategoryMap = new Map(dbProducts.map((p) => [p.id, p.category]));
+  const productCategoryMap = new Map(
+    dbProducts.map((p: any) => [
+      p.id,
+      p.categories && p.categories.length > 0
+        ? p.categories
+        : (p.category ? [p.category] : ["Uncategorized"])
+    ])
+  );
 
   // Compute metrics in memory
   const productSalesMap = new Map<string, { name: string; qty: number; revenue: number; price: number }>();
@@ -70,11 +78,13 @@ export default async function DataSummaryPage() {
     existingP.revenue += item.total;
     productSalesMap.set(key, existingP);
 
-    const category = (item.productId && productCategoryMap.get(item.productId)) || "Uncategorized";
-    const existingC = categorySalesMap.get(category) || { category, qty: 0, revenue: 0 };
-    existingC.qty += item.quantity;
-    existingC.revenue += item.total;
-    categorySalesMap.set(category, existingC);
+    const cats = (item.productId && productCategoryMap.get(item.productId)) || ["Uncategorized"];
+    for (const cat of cats) {
+      const existingC = categorySalesMap.get(cat) || { category: cat, qty: 0, revenue: 0 };
+      existingC.qty += item.quantity;
+      existingC.revenue += item.total;
+      categorySalesMap.set(cat, existingC);
+    }
 
     grandTotalUnits += item.quantity;
     grandTotalRevenue += item.total;
@@ -105,6 +115,7 @@ export default async function DataSummaryPage() {
             Detailed performance aggregates for <span className="text-amber-500 font-bold">{branchHeaderName}</span>.
           </p>
         </div>
+        <RefreshButton label="Refresh Metrics" title="Refresh sales volume and analytics summary" />
       </div>
 
       {/* KPI Stats Grid */}

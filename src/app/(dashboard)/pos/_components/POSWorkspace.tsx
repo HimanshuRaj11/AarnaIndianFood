@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { submitInvoice, submitKOT, updateKOT, holdBill, deleteHeldInvoice } from "../actions";
 import { RotateCcw, Sparkles, ChefHat, PauseCircle, CheckCircle, FileText, ArrowUpRight, Printer } from "lucide-react";
 
 import { usePOSStore } from "@/lib/store";
 import { printInvoice, printKOT, connectPrinter } from "@/lib/printer/escpos";
+import { formatNumericInvoiceId } from "@/lib/formatInvoice";
 
 // Subcomponents
 import TopHeader from "./TopHeader";
@@ -14,6 +15,7 @@ import MiddleCatalogPanel from "./MiddleCatalogPanel";
 import RightSummaryPanel from "./RightSummaryPanel";
 import EditProductDetailsModal from "./EditProductDetailsModal";
 import HeldOrdersSelectionModal from "./HeldOrdersSelectionModal";
+import PrintKOTModal, { PrintableKotItem } from "./PrintKOTModal";
 
 interface ProductItem {
   id: string;
@@ -21,6 +23,7 @@ interface ProductItem {
   code: string;
   price: number;
   category: string;
+  categories?: string[];
   isAvailable: boolean;
   branchName?: string;
 }
@@ -49,6 +52,9 @@ interface CartItem {
   quantity: number;
   isComplement: boolean;
   specification?: string;
+  category?: string;
+  categories?: string[];
+  selectedForKot?: boolean;
 }
 
 export interface HeldOrder {
@@ -218,10 +224,29 @@ export default function POSWorkspace({
 
   // Bill type (BILL or KOT) and bottom tab selection
   const [billType, setBillType] = useState<"BILL" | "KOT">("BILL");
-  const [bottomTab, setBottomTab] = useState<"HELD" | "ACTIVE_KOTS" | "RECENT_INVOICES">("HELD");
+  const [bottomTab, setBottomTab] = useState<"ALL" | "ACTIVE_KOTS" | "HELD">("ALL");
 
   const [localRecentInvoices, setLocalRecentInvoices] = useState(recentInvoices);
   const [localActiveKots, setLocalActiveKots] = useState(activeKots);
+
+  // Combined list of KOTs and Held Bills for the "ALL" tab, sorted by date (newest first)
+  const allActiveEntries = useMemo(() => {
+    const kotEntries = localActiveKots.map((kot) => ({
+      entryType: "KOT" as const,
+      id: kot.id,
+      date: new Date(kot.createdAt).getTime(),
+      kot,
+    }));
+
+    const heldEntries = heldOrders.map((order) => ({
+      entryType: "HELD" as const,
+      id: order.id,
+      date: new Date(order.createdAt).getTime(),
+      order,
+    }));
+
+    return [...kotEntries, ...heldEntries].sort((a, b) => b.date - a.date);
+  }, [localActiveKots, heldOrders]);
   
   // Collapsible bottom drawer state
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -230,6 +255,11 @@ export default function POSWorkspace({
   const [printMode, setPrintMode] = useState<"INVOICE" | "KOT">("INVOICE");
   const [printedInvoice, setPrintedInvoice] = useState<PrintedInvoice | null>(null);
   const [printedKOT, setPrintedKOT] = useState<PrintedKOT | null>(null);
+
+  // Selective KOT Print modal state
+  const [showKotModal, setShowKotModal] = useState(false);
+  const [kotModalItems, setKotModalItems] = useState<PrintableKotItem[]>([]);
+  const [reprintTargetKot, setReprintTargetKot] = useState<ActiveKotItem | null>(null);
 
   // Active station printer overrides (defaults to user preferences or localStorage)
   const [activeReceiptPrinter, setActiveReceiptPrinter] = useState<string>(() => {
@@ -357,24 +387,7 @@ export default function POSWorkspace({
   };
 
   const reprintKOT = (kot: ActiveKotItem) => {
-    const currentBranch = branches.find((b) => b.id === branchId);
-    const printData: PrintedKOT = {
-      kotNo: kot.kotNo,
-      tableNo: kot.tableNo,
-      items: kot.items.map((it) => ({
-        name: it.name,
-        quantity: it.quantity,
-        notes: it.notes || undefined
-      })),
-      createdAt: kot.createdAt,
-      branchName: currentBranch?.name || branchName,
-      cashier: cashierName,
-      isUpdate: true,
-      branchId
-    };
-
-    setMessage({ type: "success", text: `Sending KOT #${kot.kotNo} to kitchen printer...` });
-    executePrintKOT(printData);
+    openReprintKotModal(kot);
   };
 
   // Zustand store initialization
@@ -431,7 +444,8 @@ export default function POSWorkspace({
               price: editIsComplement ? 0 : editPrice,
               quantity: editQuantity,
               isComplement: editIsComplement,
-              specification: editSpecification
+              specification: editSpecification,
+              selectedForKot: item.selectedForKot ?? true
             };
           }
           return item;
@@ -479,7 +493,10 @@ export default function POSWorkspace({
 
   // Filter products based on search queries and category selections
   const filteredProducts = products.filter((product) => {
-    const matchesCategory = selectedCategory === "All" || product.category === selectedCategory;
+    const matchesCategory =
+      selectedCategory === "All" ||
+      product.category === selectedCategory ||
+      (product.categories && product.categories.includes(selectedCategory));
     const matchesSearch = 
       product.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
       product.code.toLowerCase().includes(searchQuery.toLowerCase());
@@ -566,7 +583,7 @@ export default function POSWorkspace({
       if (existing) {
         return prev.map((item) => 
           item.productId === product.id && item.isComplement === isComplement
-            ? { ...item, quantity: item.quantity + 1 }
+            ? { ...item, quantity: item.quantity + 1, selectedForKot: true }
             : item
         );
       }
@@ -575,7 +592,10 @@ export default function POSWorkspace({
         name: product.name,
         price: isComplement ? 0 : product.price,
         quantity: 1,
-        isComplement
+        isComplement,
+        category: product.category,
+        categories: product.categories && product.categories.length > 0 ? product.categories : [product.category],
+        selectedForKot: true
       }];
     });
     
@@ -587,7 +607,9 @@ export default function POSWorkspace({
       prev.map((item) => {
         if (item.productId === productId && item.isComplement === isComplement) {
           const newQty = item.quantity + delta;
-          return newQty > 0 ? { ...item, quantity: newQty } : null;
+          return newQty > 0
+            ? { ...item, quantity: newQty, selectedForKot: delta > 0 ? true : item.selectedForKot }
+            : null;
         }
         return item;
       }).filter((item): item is CartItem => item !== null)
@@ -609,7 +631,7 @@ export default function POSWorkspace({
       if (existingToggled) {
         return filtered.map((item) => 
           item.productId === productId && item.isComplement === targetComplementState
-            ? { ...item, quantity: item.quantity + match.quantity }
+            ? { ...item, quantity: item.quantity + match.quantity, selectedForKot: match.selectedForKot ?? true }
             : item
         );
       }
@@ -617,7 +639,8 @@ export default function POSWorkspace({
       return [...filtered, {
         ...match,
         price: targetComplementState ? 0 : originalPrice,
-        isComplement: targetComplementState
+        isComplement: targetComplementState,
+        selectedForKot: match.selectedForKot ?? true
       }];
     });
   };
@@ -649,7 +672,10 @@ export default function POSWorkspace({
 
   // 1. Load Held Order into POS Inputs
   const resumeHeldOrder = (order: HeldOrder) => {
-    setCart(order.cart);
+    setCart(order.cart.map((item) => ({
+      ...item,
+      selectedForKot: item.selectedForKot ?? true
+    })));
     setClientName(order.clientName || "");
     setClientPhone(order.clientPhone || "");
     setBranchId(order.branchId || branchId);
@@ -695,7 +721,8 @@ export default function POSWorkspace({
         price,
         quantity: it.quantity,
         isComplement: isComp,
-        specification: it.notes || ""
+        specification: it.notes || "",
+        selectedForKot: kot.status !== "SERVED"
       };
     });
 
@@ -729,7 +756,8 @@ export default function POSWorkspace({
           price: it.price,
           quantity: it.quantity,
           isComplement: isComp,
-          specification: ""
+          specification: "",
+          selectedForKot: false
         };
       });
       setCart(parsedCart);
@@ -779,7 +807,9 @@ export default function POSWorkspace({
       price: item.price,
       quantity: item.quantity,
       specification: item.specification,
-      isComplement: item.isComplement
+      isComplement: item.isComplement,
+      category: item.category,
+      categories: item.categories,
     }));
 
     // If already editing a held bill, update it in DB and state
@@ -879,9 +909,230 @@ export default function POSWorkspace({
   };
 
   // ==========================================
-  // SEND / UPDATE KOT ACTION (WITH PRINTING)
+  // SELECTIVE KOT MODAL & PRINT HANDLERS
   // ==========================================
-  const handleKOT = async () => {
+  const openKotModal = () => {
+    if (cart.length === 0) {
+      setMessage({ type: "error", text: "Please add products to the bill first." });
+      return;
+    }
+    setReprintTargetKot(null);
+    const printableItems: PrintableKotItem[] = cart.map((item) => ({
+      id: `${item.productId}-${item.isComplement ? "free" : "paid"}`,
+      productId: item.productId,
+      name: item.name,
+      quantity: item.quantity,
+      printQuantity: item.quantity,
+      isComplement: item.isComplement,
+      specification: item.specification,
+      category: item.category,
+      categories: item.categories,
+      selected: item.selectedForKot !== false,
+    }));
+    setKotModalItems(printableItems);
+    setShowKotModal(true);
+  };
+
+  const openReprintKotModal = (kot: ActiveKotItem) => {
+    setReprintTargetKot(kot);
+    const printableItems: PrintableKotItem[] = kot.items.map((it, idx) => ({
+      id: it.id || `kot-item-${idx}`,
+      productId: it.productId || `prod-${idx}`,
+      name: it.name,
+      quantity: it.quantity,
+      printQuantity: it.quantity,
+      isComplement: it.name.startsWith("*COMP* "),
+      specification: it.notes || undefined,
+      selected: true,
+    }));
+    setKotModalItems(printableItems);
+    setShowKotModal(true);
+  };
+
+  const handleToggleKotModalItem = (id: string) => {
+    setKotModalItems((prev) =>
+      prev.map((it) => (it.id === id ? { ...it, selected: !it.selected } : it))
+    );
+    if (!reprintTargetKot) {
+      setCart((prev) =>
+        prev.map((item) => {
+          const key = `${item.productId}-${item.isComplement ? "free" : "paid"}`;
+          return key === id ? { ...item, selectedForKot: !(item.selectedForKot !== false) } : item;
+        })
+      );
+    }
+  };
+
+  const handleUpdateKotModalQuantity = (id: string, delta: number) => {
+    setKotModalItems((prev) =>
+      prev.map((it) => {
+        if (it.id === id) {
+          const newQty = Math.max(1, Math.min(it.quantity, it.printQuantity + delta));
+          return { ...it, printQuantity: newQty };
+        }
+        return it;
+      })
+    );
+  };
+
+  const handleKotModalSelectAll = (select: boolean) => {
+    setKotModalItems((prev) => prev.map((it) => ({ ...it, selected: select })));
+    if (!reprintTargetKot) {
+      setCart((prev) => prev.map((item) => ({ ...item, selectedForKot: select })));
+    }
+  };
+
+  const toggleSelectForKot = (productId: string, isComplement: boolean) => {
+    setCart((prev) =>
+      prev.map((item) =>
+        item.productId === productId && item.isComplement === isComplement
+          ? { ...item, selectedForKot: !(item.selectedForKot !== false) }
+          : item
+      )
+    );
+  };
+
+  const toggleSelectAllKot = (selectAll: boolean) => {
+    setCart((prev) => prev.map((item) => ({ ...item, selectedForKot: selectAll })));
+  };
+
+  const handleConfirmKotPrint = async (selectedItems: PrintableKotItem[]) => {
+    if (selectedItems.length === 0) {
+      setMessage({ type: "error", text: "Please select at least 1 item to print on KOT." });
+      return;
+    }
+    const currentTable = tableNo.trim() || reprintTargetKot?.tableNo || "";
+    if (!currentTable) {
+      setMessage({ type: "error", text: "Table Number is required for kitchen orders." });
+      return;
+    }
+
+    setLoading(true);
+    setMessage(null);
+
+    const currentBranch = branches.find((b) => b.id === branchId);
+
+    // Scenario A: Reprinting an existing KOT
+    if (reprintTargetKot) {
+      const printData: PrintedKOT = {
+        kotNo: reprintTargetKot.kotNo,
+        tableNo: currentTable,
+        items: selectedItems.map((it) => ({
+          name: it.name,
+          quantity: it.printQuantity,
+          notes: it.specification || undefined,
+        })),
+        notes: kotNotes || undefined,
+        createdAt: reprintTargetKot.createdAt,
+        branchName: currentBranch?.name || branchName,
+        cashier: cashierName,
+        isUpdate: true,
+        branchId,
+      };
+
+      setPrintMode("KOT");
+      setPrintedKOT(printData);
+      setPrintedInvoice(null);
+      setShowKotModal(false);
+      setMessage({
+        type: "success",
+        text: `Reprinting KOT #${reprintTargetKot.kotNo} (${selectedItems.length} selected items) sent to kitchen printer.`,
+      });
+      await executePrintKOT(printData);
+      setLoading(false);
+      return;
+    }
+
+    // Scenario B: Creating / sending KOT from POS bill
+    const itemsToPrint = selectedItems.map((it) => {
+      let displayName = it.name;
+      if (it.specification) {
+        displayName = `${displayName} (${it.specification})`;
+      }
+      return {
+        productId: it.productId,
+        name: it.isComplement ? `*COMP* ${displayName}` : displayName,
+        price: 0,
+        quantity: it.printQuantity,
+        specification: it.specification,
+        isComplement: it.isComplement,
+        category: it.category,
+        categories: it.categories,
+      };
+    });
+
+    const res = await submitKOT(currentTable, itemsToPrint, kotNotes, branchId);
+
+    if (res.success && res.kot) {
+      const printData: PrintedKOT = {
+        kotNo: res.kot.kotNo,
+        tableNo: res.kot.tableNo,
+        items: res.kot.items.map((it: any) => ({
+          name: it.name,
+          quantity: it.quantity,
+          notes: it.notes,
+        })),
+        notes: kotNotes || undefined,
+        createdAt: res.kot.createdAt,
+        branchName: res.kot.branchName || branchName,
+        cashier: res.kot.cashier || cashierName,
+        isUpdate: false,
+        branchId,
+      };
+
+      setPrintMode("KOT");
+      setPrintedKOT(printData);
+      setPrintedInvoice(null);
+
+      // Prepend to active KOTs list
+      setLocalActiveKots((prev) => [
+        {
+          id: res.kot.id,
+          kotNo: res.kot.kotNo,
+          tableNo: res.kot.tableNo,
+          status: "PENDING" as const,
+          items: res.kot.items.map((it: any) => ({
+            id: it.id,
+            productId: it.productId ?? null,
+            name: it.name,
+            quantity: it.quantity,
+            notes: it.notes ?? null,
+          })),
+          createdAt: res.kot.createdAt,
+        },
+        ...prev,
+      ].slice(0, 15));
+
+      // CRITICAL: The data store keeps ALL items!
+      // Mark the printed items as unchecked for subsequent KOT prints (already prepared)
+      const printedKeys = new Set(selectedItems.map((s) => s.id));
+      setCart((prev) =>
+        prev.map((item) => {
+          const key = `${item.productId}-${item.isComplement ? "free" : "paid"}`;
+          if (printedKeys.has(key)) {
+            return { ...item, selectedForKot: false };
+          }
+          return item;
+        })
+      );
+
+      setMessage({
+        type: "success",
+        text: `KOT #${res.kotNo} sent to kitchen for ${selectedItems.length} item(s)! Bill retained with all items.`,
+      });
+
+      setShowKotModal(false);
+
+      // Trigger thermal ESC/POS and browser fallback print
+      await executePrintKOT(printData);
+    } else {
+      setMessage({ type: "error", text: res.error || "Failed to submit KOT." });
+    }
+
+    setLoading(false);
+  };
+
+  const handleKOT = () => {
     if (cart.length === 0) {
       setMessage({ type: "error", text: "Please add products to the order first." });
       return;
@@ -890,129 +1141,7 @@ export default function POSWorkspace({
       setMessage({ type: "error", text: "Table Number is required for kitchen orders." });
       return;
     }
-
-    setLoading(true);
-    setMessage(null);
-
-    const cartInput = cart.map((item) => {
-      let displayName = item.name;
-      if (item.specification) {
-        displayName = `${displayName} (${item.specification})`;
-      }
-      return {
-        productId: item.productId,
-        name: item.isComplement ? `*COMP* ${displayName}` : displayName,
-        price: item.price,
-        quantity: item.quantity,
-        specification: item.specification,
-        isComplement: item.isComplement
-      };
-    });
-
-    // Check if we are updating an existing KOT
-    if (editingSession?.type === "KOT") {
-      const res = await updateKOT(editingSession.id, tableNo, cartInput, kotNotes);
-
-      if (res.success && res.kot) {
-        const printData: PrintedKOT = {
-          kotNo: res.kot.kotNo,
-          tableNo: res.kot.tableNo,
-          items: res.kot.items.map((it: any) => ({
-            name: it.name,
-            quantity: it.quantity,
-            notes: it.notes
-          })),
-          notes: kotNotes || undefined,
-          createdAt: res.kot.createdAt,
-          branchName: res.kot.branchName || branchName,
-          cashier: res.kot.cashier || cashierName,
-          isUpdate: true,
-          branchId
-        };
-
-        setPrintMode("KOT");
-        setPrintedKOT(printData);
-        setPrintedInvoice(null);
-
-        // Update local active KOTs list
-        setLocalActiveKots((prev) => 
-          prev.map((k) => k.id === editingSession.id ? {
-            ...k,
-            tableNo: res.kot.tableNo,
-            items: res.kot.items.map((it: any) => ({
-              id: it.id,
-              productId: it.productId ?? null,
-              name: it.name,
-              quantity: it.quantity,
-              notes: it.notes ?? null,
-            })),
-            createdAt: res.kot.createdAt
-          } : k)
-        );
-
-        setMessage({ type: "success", text: `KOT #${res.kotNo} updated & kitchen ticket sent to printer!` });
-
-        // Trigger thermal/fallback print
-        executePrintKOT(printData);
-      } else {
-        setMessage({ type: "error", text: res.error || "Failed to update KOT." });
-      }
-    } else {
-      // Create new KOT
-      const res = await submitKOT(tableNo, cartInput, kotNotes, branchId);
-
-      if (res.success && res.kot) {
-        const printData: PrintedKOT = {
-          kotNo: res.kot.kotNo,
-          tableNo: res.kot.tableNo,
-          items: res.kot.items.map((it: any) => ({
-            name: it.name,
-            quantity: it.quantity,
-            notes: it.notes
-          })),
-          notes: kotNotes || undefined,
-          createdAt: res.kot.createdAt,
-          branchName: res.kot.branchName || branchName,
-          cashier: res.kot.cashier || cashierName,
-          isUpdate: false,
-          branchId
-        };
-
-        setPrintMode("KOT");
-        setPrintedKOT(printData);
-        setPrintedInvoice(null);
-
-        // Prepend to active KOTs list
-        setLocalActiveKots((prev) => [
-          {
-            id: res.kot.id,
-            kotNo: res.kot.kotNo,
-            tableNo: res.kot.tableNo,
-            status: "PENDING" as const,
-            items: res.kot.items.map((it: any) => ({
-              id: it.id,
-              productId: it.productId ?? null,
-              name: it.name,
-              quantity: it.quantity,
-              notes: it.notes ?? null,
-            })),
-            createdAt: res.kot.createdAt
-          },
-          ...prev
-        ].slice(0, 15));
-
-        setMessage({ type: "success", text: `KOT #${res.kotNo} placed & kitchen ticket sent to printer!` });
-        clearCart();
-        setEditingSession(null);
-
-        // Trigger thermal/fallback print
-        executePrintKOT(printData);
-      } else {
-        setMessage({ type: "error", text: res.error || "Failed to submit KOT." });
-      }
-    }
-
-    setLoading(false);
+    openKotModal();
   };
 
   // ==========================================
@@ -1044,7 +1173,9 @@ export default function POSWorkspace({
         price: item.price,
         quantity: item.quantity,
         specification: item.specification,
-        isComplement: item.isComplement
+        isComplement: item.isComplement,
+        category: item.category,
+        categories: item.categories,
       };
     });
 
@@ -1261,6 +1392,9 @@ export default function POSWorkspace({
           billType={billType}
           handleHoldInvoice={handleHoldInvoice}
           isEditingHeld={editingSession?.type === "HELD"}
+          toggleSelectForKot={toggleSelectForKot}
+          toggleSelectAllKot={toggleSelectAllKot}
+          onOpenKotModal={openKotModal}
         />
 
       </div>
@@ -1280,7 +1414,7 @@ export default function POSWorkspace({
             <span>Activity Registry Board</span>
             {!isDrawerOpen && (
               <span className="text-[9px] text-zinc-500 lowercase font-medium tracking-normal">
-                ({heldOrders.length} held • {localActiveKots.length} active KOTs • {localRecentInvoices.length} recent bills)
+                ({allActiveEntries.length} total • {localActiveKots.length} active KOTs • {heldOrders.length} held)
               </span>
             )}
           </div>
@@ -1308,9 +1442,9 @@ export default function POSWorkspace({
             <div className="flex items-center justify-between border-b border-zinc-800 pb-2 shrink-0">
               <div className="flex gap-4">
                 {[
-                  { id: "HELD", label: `Held Invoices (${heldOrders.length})` },
+                  { id: "ALL", label: `All (${allActiveEntries.length})` },
                   { id: "ACTIVE_KOTS", label: `Active KOT Queue (${localActiveKots.length})` },
-                  { id: "RECENT_INVOICES", label: `Recent Bills (${localRecentInvoices.length})` }
+                  { id: "HELD", label: `Held Invoices (${heldOrders.length})` },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -1331,45 +1465,95 @@ export default function POSWorkspace({
             {/* List Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 flex-1 overflow-y-auto pr-1 scrollbar-thin pb-2">
               
-              {/* TAB 1: HELD ORDERS */}
-              {bottomTab === "HELD" && (
-                heldOrders.length === 0 ? (
+              {/* TAB 1: ALL (COMBINED KOTs AND HELD BILLS) */}
+              {bottomTab === "ALL" && (
+                allActiveEntries.length === 0 ? (
                   <div className="col-span-full py-6 text-center text-xs text-zinc-600 font-medium">
-                    No held orders available. Click 'Hold Bill' in summary to hold an order.
+                    No active kitchen orders or held bills currently in queue.
                   </div>
                 ) : (
-                  heldOrders.map((order) => (
-                    <div 
-                      key={order.id} 
-                      onClick={() => resumeHeldOrder(order)}
-                      className={`p-3 bg-zinc-950/50 hover:bg-zinc-950/90 border rounded-xl flex items-center justify-between gap-2 cursor-pointer transition-all group ${
-                        editingSession?.id === order.id ? "border-amber-500 ring-1 ring-amber-500/30" : "border-zinc-850 hover:border-amber-500/50"
-                      }`}
-                    >
-                      <div className="text-[10px] space-y-0.5 min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="px-1.5 py-0.5 bg-amber-500/10 border border-amber-500/20 text-amber-500 text-[7px] font-black rounded uppercase">HOLD</span>
-                          <span className="font-extrabold text-zinc-200 truncate group-hover:text-amber-400">{order.id}</span>
-                        </div>
-                        <div className="text-zinc-400 font-bold truncate">{order.clientName || "Walk-in Customer"}</div>
-                        <div className="text-[8.5px] text-zinc-500">
-                          Table: <span className="text-zinc-300 font-bold">{order.tableNo || "N/A"}</span> • {order.cart.reduce((s, i) => s + i.quantity, 0)} items
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            resumeHeldOrder(order);
-                          }}
-                          className="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-black text-[9px] font-black uppercase rounded cursor-pointer transition-all"
+                  allActiveEntries.map((entry) => {
+                    if (entry.entryType === "KOT") {
+                      const kot = entry.kot;
+                      return (
+                        <div 
+                          key={`all-kot-${kot.id}`} 
+                          onClick={() => loadKOT(kot)}
+                          className={`p-3 bg-zinc-950/50 hover:bg-zinc-950/90 border rounded-xl flex items-center justify-between gap-2 cursor-pointer transition-all group ${
+                            editingSession?.id === kot.id ? "border-cyan-400 ring-1 ring-cyan-400/30" : "border-zinc-850 hover:border-cyan-500/50"
+                          }`}
                         >
-                          Load
-                        </button>
-                      </div>
-                    </div>
-                  ))
+                          <div className="text-[10px] space-y-0.5 min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="px-1.5 py-0.5 bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-[7px] font-black rounded uppercase">KOT</span>
+                              <span className="font-extrabold text-zinc-200 truncate group-hover:text-cyan-300">#{formatNumericInvoiceId(kot.kotNo)}</span>
+                            </div>
+                            <div className="text-[8.5px] text-zinc-400 font-bold">
+                              Table: <span className="text-white font-extrabold">{kot.tableNo || "N/A"}</span>
+                            </div>
+                            <div className="flex items-center gap-1 mt-0.5">
+                              <span className={`w-1.5 h-1.5 rounded-full ${kot.status === "SERVED" ? "bg-emerald-500" : "bg-amber-500 animate-pulse"}`} />
+                              <span className="text-[8px] uppercase font-bold text-zinc-400">{kot.status}</span>
+                            </div>
+                          </div>
+                          <div className="flex flex-col items-end gap-1 shrink-0">
+                            <span className="text-[8px] text-zinc-600">{new Date(kot.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  reprintKOT(kot);
+                                }}
+                                className="text-[7.5px] font-bold uppercase text-zinc-400 hover:text-cyan-300 bg-zinc-900 hover:bg-zinc-850 px-1.5 py-0.5 rounded border border-zinc-800 flex items-center gap-1 cursor-pointer transition-colors"
+                                title="Print Kitchen Ticket"
+                              >
+                                <Printer className="w-2.5 h-2.5" />
+                                <span>Print</span>
+                              </button>
+                              <span className="text-[7.5px] font-bold uppercase text-cyan-400 bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/20">
+                                Edit
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    } else {
+                      const order = entry.order;
+                      return (
+                        <div 
+                          key={`all-held-${order.id}`} 
+                          onClick={() => resumeHeldOrder(order)}
+                          className={`p-3 bg-zinc-950/50 hover:bg-zinc-950/90 border rounded-xl flex items-center justify-between gap-2 cursor-pointer transition-all group ${
+                            editingSession?.id === order.id ? "border-amber-500 ring-1 ring-amber-500/30" : "border-zinc-850 hover:border-amber-500/50"
+                          }`}
+                        >
+                          <div className="text-[10px] space-y-0.5 min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="px-1.5 py-0.5 bg-amber-500/10 border border-amber-500/20 text-amber-500 text-[7px] font-black rounded uppercase">HOLD</span>
+                              <span className="font-extrabold text-zinc-200 truncate group-hover:text-amber-400">#{formatNumericInvoiceId(order.id)}</span>
+                            </div>
+                            <div className="text-zinc-400 font-bold truncate">{order.clientName || "Walk-in Customer"}</div>
+                            <div className="text-[8.5px] text-zinc-500">
+                              Table: <span className="text-zinc-300 font-bold">{order.tableNo || "N/A"}</span> • {order.cart.reduce((s, i) => s + i.quantity, 0)} items
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                resumeHeldOrder(order);
+                              }}
+                              className="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-black text-[9px] font-black uppercase rounded cursor-pointer transition-all"
+                            >
+                              Load
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    }
+                  })
                 )
               )}
 
@@ -1391,7 +1575,7 @@ export default function POSWorkspace({
                       <div className="text-[10px] space-y-0.5 min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           <span className="px-1.5 py-0.5 bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-[7px] font-black rounded uppercase">KOT</span>
-                          <span className="font-extrabold text-zinc-200 truncate group-hover:text-cyan-300">#{kot.kotNo}</span>
+                          <span className="font-extrabold text-zinc-200 truncate group-hover:text-cyan-300">#{formatNumericInvoiceId(kot.kotNo)}</span>
                         </div>
                         <div className="text-[8.5px] text-zinc-400 font-bold">
                           Table: <span className="text-white font-extrabold">{kot.tableNo || "N/A"}</span>
@@ -1426,48 +1610,42 @@ export default function POSWorkspace({
                 )
               )}
 
-              {/* TAB 3: RECENT INVOICES */}
-              {bottomTab === "RECENT_INVOICES" && (
-                localRecentInvoices.length === 0 ? (
+              {/* TAB 3: HELD ORDERS */}
+              {bottomTab === "HELD" && (
+                heldOrders.length === 0 ? (
                   <div className="col-span-full py-6 text-center text-xs text-zinc-600 font-medium">
-                    No recent invoices logged.
+                    No held orders available. Click 'Hold Bill' in summary to hold an order.
                   </div>
                 ) : (
-                  localRecentInvoices.map((inv) => (
+                  heldOrders.map((order) => (
                     <div 
-                      key={inv.id} 
-                      onClick={() => loadRecentInvoice(inv)}
+                      key={order.id} 
+                      onClick={() => resumeHeldOrder(order)}
                       className={`p-3 bg-zinc-950/50 hover:bg-zinc-950/90 border rounded-xl flex items-center justify-between gap-2 cursor-pointer transition-all group ${
-                        editingSession?.id === inv.id ? "border-emerald-500 ring-1 ring-emerald-500/30" : "border-zinc-850 hover:border-emerald-500/50"
+                        editingSession?.id === order.id ? "border-amber-500 ring-1 ring-amber-500/30" : "border-zinc-850 hover:border-amber-500/50"
                       }`}
                     >
                       <div className="text-[10px] space-y-0.5 min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <span className="px-1.5 py-0.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[7px] font-black rounded uppercase">BILL</span>
-                          <span className="font-extrabold text-white truncate group-hover:text-emerald-400">{inv.invoiceNo}</span>
+                          <span className="px-1.5 py-0.5 bg-amber-500/10 border border-amber-500/20 text-amber-500 text-[7px] font-black rounded uppercase">HOLD</span>
+                          <span className="font-extrabold text-zinc-200 truncate group-hover:text-amber-400">#{formatNumericInvoiceId(order.id)}</span>
                         </div>
-                        <div className="text-[8.5px] text-emerald-450 font-black">{currencySymbol}{inv.total.toFixed(2)}</div>
-                        <div className="text-[8px] text-zinc-500">{new Date(inv.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                        <div className="text-zinc-400 font-bold truncate">{order.clientName || "Walk-in Customer"}</div>
+                        <div className="text-[8.5px] text-zinc-500">
+                          Table: <span className="text-zinc-300 font-bold">{order.tableNo || "N/A"}</span> • {order.cart.reduce((s, i) => s + i.quantity, 0)} items
+                        </div>
                       </div>
-                      <div className="flex flex-col items-end gap-1 shrink-0">
-                        <span className="text-[8px] text-zinc-500">{new Date(inv.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              reprintInvoice(inv);
-                            }}
-                            className="text-[7.5px] font-bold uppercase text-zinc-400 hover:text-emerald-300 bg-zinc-900 hover:bg-zinc-850 px-1.5 py-0.5 rounded border border-zinc-800 flex items-center gap-1 cursor-pointer transition-colors"
-                            title="Reprint Invoice"
-                          >
-                            <Printer className="w-2.5 h-2.5" />
-                            <span>Print</span>
-                          </button>
-                          <span className="text-[7.5px] font-bold uppercase text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
-                            View
-                          </span>
-                        </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            resumeHeldOrder(order);
+                          }}
+                          className="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-black text-[9px] font-black uppercase rounded cursor-pointer transition-all"
+                        >
+                          Load
+                        </button>
                       </div>
                     </div>
                   ))
@@ -1503,6 +1681,27 @@ export default function POSWorkspace({
         editSpecification={editSpecification}
         setEditSpecification={setEditSpecification}
         saveEditedItem={saveEditedItem}
+      />
+
+      {/* Print KOT Selection Modal */}
+      <PrintKOTModal
+        isOpen={showKotModal}
+        onClose={() => {
+          setShowKotModal(false);
+          setReprintTargetKot(null);
+        }}
+        tableNo={tableNo}
+        setTableNo={setTableNo}
+        kotNotes={kotNotes}
+        setKotNotes={setKotNotes}
+        items={kotModalItems}
+        onToggleItem={handleToggleKotModalItem}
+        onUpdatePrintQuantity={handleUpdateKotModalQuantity}
+        onSelectAll={handleKotModalSelectAll}
+        onConfirmPrint={handleConfirmKotPrint}
+        loading={loading}
+        activeKotPrinter={activeKotPrinter}
+        isUpdate={!!reprintTargetKot || editingSession?.type === "KOT"}
       />
 
       {/* ============================================================ */}

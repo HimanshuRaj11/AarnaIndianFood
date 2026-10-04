@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import ProductTable from "./_components/ProductTable";
 import ProductModal from "./_components/ProductModal";
+import RefreshButton from "@/app/(dashboard)/_components/RefreshButton";
 
 export default async function ProductsPage() {
   const admin = await getCurrentUser();
@@ -42,6 +43,7 @@ export default async function ProductsPage() {
     code: p.code,
     price: p.price,
     category: p.category,
+    categories: p.categories && p.categories.length > 0 ? p.categories : [p.category],
     isAvailable: p.isAvailable,
     branchId: p.branchId,
     branchName: p.branchId ? branchesMap.get(p.branchId) || "Unknown Branch" : "All Branches (Global)",
@@ -62,7 +64,10 @@ export default async function ProductsPage() {
             CRUD menu cards, assign unique short-codes, categories, and branch operational mappings.
           </p>
         </div>
-        <ProductModal categories={categoryList} branches={branchList} currencySymbol={currencySymbol} />
+        <div className="flex items-center gap-3">
+          <RefreshButton label="Refresh Catalog" title="Refresh menu item catalog" />
+          <ProductModal categories={categoryList} branches={branchList} currencySymbol={currencySymbol} />
+        </div>
       </div>
 
       <div className="space-y-4">

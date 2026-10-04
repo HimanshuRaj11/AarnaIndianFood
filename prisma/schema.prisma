@@ -78,17 +78,17 @@ model User {
 }
 
 model Printer {
-  id           String    @id @default(cuid())
-  name         String    // Friendly display name (e.g. "Counter 1 Thermal", "Kitchen Master")
-  printerName  String    // Device name in OS / QZ Tray (e.g. "POS-80", "EPSON-TM-T88VI")
-  type         String    @default("RECEIPT") // "RECEIPT" | "KOT" | "BOTH"
-  isDefault    Boolean   @default(false)
+  id           String   @id @default(cuid())
+  name         String // Friendly display name (e.g. "Counter 1 Thermal", "Kitchen Master")
+  printerName  String // Device name in OS / QZ Tray (e.g. "POS-80", "EPSON-TM-T88VI")
+  type         String   @default("RECEIPT") // "RECEIPT" | "KOT" | "BOTH"
+  isDefault    Boolean  @default(false)
   branchId     String
-  branch       Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  receiptUsers User[]    @relation("UserReceiptPrinter")
-  kotUsers     User[]    @relation("UserKotPrinter")
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  branch       Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  receiptUsers User[]   @relation("UserReceiptPrinter")
+  kotUsers     User[]   @relation("UserKotPrinter")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }
 
 enum Role {
@@ -123,6 +123,7 @@ model Product {
   price       Float
   description String?
   category    String
+  categories  String[] @default([])
   isAvailable Boolean  @default(true)
   branchId    String?
   branch      Branch?  @relation(fields: [branchId], references: [id], onDelete: Cascade)
@@ -155,16 +156,18 @@ model Invoice {
 }
 
 model InvoiceItem {
-  id        String   @id @default(cuid())
-  invoiceId String
-  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  productId String?
-  name      String
-  price     Float
-  quantity  Int
-  total     Float
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String   @id @default(cuid())
+  invoiceId  String
+  invoice    Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId  String?
+  name       String
+  category   String?
+  categories String[] @default([])
+  price      Float
+  quantity   Int
+  total      Float
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }
 
 model KOT {
@@ -174,8 +177,8 @@ model KOT {
   branch         Branch    @relation(fields: [branchId], references: [id])
   tableNo        String
   status         String    @default("PENDING") // "PENDING" | "PREPARING" | "SERVED" | "CANCELLED"
-  invoiceId      String? // Associated invoice serial number (e.g. DEL-INV-1001)
-  invoiceMongoId String? // Associated Invoice UUID
+  invoiceId      String?
+  invoiceMongoId String?
   invoice        Invoice?  @relation(fields: [invoiceMongoId], references: [id], onDelete: SetNull)
   items          KOTItem[]
   createdAt      DateTime  @default(now())
@@ -188,6 +191,8 @@ model KOTItem {
   kot           KOT      @relation(fields: [kotId], references: [id], onDelete: Cascade)
   productId     String?
   name          String
+  category      String?
+  categories    String[] @default([])
   quantity      Int
   notes         String?
   kot_completed Boolean  @default(false)

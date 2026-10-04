@@ -17,9 +17,16 @@ const pool = globalForPrisma.pool || new Pool({
 
 const adapter = new PrismaPg(pool)
 
-// In dev mode, if the cached client does not have newly added models like 'printer', invalidate it
-if (globalForPrisma.prisma && !('printer' in (globalForPrisma.prisma as unknown as Record<string, unknown>))) {
-  globalForPrisma.prisma = undefined;
+// In dev mode, if the cached client does not have newly added models or schema fields, invalidate it
+if (globalForPrisma.prisma) {
+  const pRecord = globalForPrisma.prisma as unknown as Record<string, unknown>;
+  const isStale =
+    !('printer' in pRecord) ||
+    // @ts-expect-error runtime check for updated schema fields
+    !pRecord._runtimeDataModel?.models?.InvoiceItem?.fields?.some((f: { name: string }) => f.name === 'category');
+  if (isStale) {
+    globalForPrisma.prisma = undefined;
+  }
 }
 
 const prisma = globalForPrisma.prisma || new PrismaClient({ adapter })
