@@ -19,7 +19,8 @@ import {
   PauseCircle,
   ChefHat,
   CheckSquare,
-  Square
+  Square,
+  Loader2
 } from "lucide-react";
 import { usePOSStore } from "@/lib/store";
 
@@ -49,6 +50,7 @@ interface RightSummaryPanelProps {
   setPaymentMode: (mode: "CASH" | "CARD" | "UPI" | "NET_BANKING" | "CHEQUE") => void;
   handleCheckout: () => void;
   loading: boolean;
+  loadingAction?: "HOLD" | "CREATE" | "KOT" | null;
   billType: "BILL" | "KOT";
   handleHoldInvoice: () => void;
   isEditingHeld?: boolean;
@@ -71,6 +73,7 @@ export default function RightSummaryPanel({
   setPaymentMode,
   handleCheckout,
   loading,
+  loadingAction = null,
   billType,
   handleHoldInvoice,
   isEditingHeld = false,
@@ -115,27 +118,45 @@ export default function RightSummaryPanel({
             <button
               type="button"
               onClick={onOpenKotModal}
-              disabled={cart.length === 0}
+              disabled={loading || cart.length === 0}
               className="text-[9px] bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 px-2 py-1 rounded font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer transition-all disabled:opacity-40"
               title="Print KOT for selected items"
             >
-              <ChefHat className="w-3 h-3" />
-              <span>KOT ({selectedKotCount})</span>
+              {loadingAction === "KOT" ? (
+                <>
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span>Printing KOT...</span>
+                </>
+              ) : (
+                <>
+                  <ChefHat className="w-3 h-3" />
+                  <span>KOT ({selectedKotCount})</span>
+                </>
+              )}
             </button>
           )}
           <button
             type="button"
             onClick={handleHoldInvoice}
-            disabled={cart.length === 0}
-            className={`text-[9px] border px-2 py-1 rounded font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer transition-all disabled:opacity-40 disabled:pointer-events-none ${
+            disabled={loading || cart.length === 0}
+            className={`text-[9px] border px-2 py-1 rounded font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer transition-all disabled:opacity-50 disabled:pointer-events-none ${
               isEditingHeld 
                 ? "bg-amber-500 text-black border-amber-600 shadow-md shadow-amber-500/20" 
                 : "bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20"
             }`}
             title={isEditingHeld ? "Save updates to this held bill" : "Hold this bill for later"}
           >
-            <PauseCircle className="w-3 h-3" />
-            <span>{isEditingHeld ? "Update Held" : "Hold Bill"}</span>
+            {loadingAction === "HOLD" ? (
+              <>
+                <Loader2 className="w-3 h-3 animate-spin" />
+                <span>{isEditingHeld ? "Updating Held..." : "Holding Bill..."}</span>
+              </>
+            ) : (
+              <>
+                <PauseCircle className="w-3 h-3" />
+                <span>{isEditingHeld ? "Update Held" : "Hold Bill"}</span>
+              </>
+            )}
           </button>
           <button
             onClick={clearCart}
@@ -394,9 +415,24 @@ export default function RightSummaryPanel({
         <button
           onClick={billType === "KOT" && onOpenKotModal ? onOpenKotModal : handleCheckout}
           disabled={loading || cart.length === 0}
-          className="w-full py-2.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-black text-[11px] uppercase tracking-wider rounded-lg transition-all shadow-xl shadow-orange-500/10 cursor-pointer disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center gap-1"
+          className="w-full py-2.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-black text-[11px] uppercase tracking-wider rounded-lg transition-all shadow-xl shadow-orange-500/10 cursor-pointer disabled:opacity-60 disabled:pointer-events-none flex items-center justify-center gap-1.5"
         >
-          {billType === "KOT" ? (
+          {loadingAction === "HOLD" ? (
+            <>
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>{isEditingHeld ? "Updating Held Bill..." : "Holding Bill..."}</span>
+            </>
+          ) : loadingAction === "CREATE" ? (
+            <>
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>Printing Bill / Invoice...</span>
+            </>
+          ) : loadingAction === "KOT" ? (
+            <>
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>Printing KOT...</span>
+            </>
+          ) : billType === "KOT" ? (
             <>
               <ChefHat className="w-3.5 h-3.5" />
               <span>Submit KOT to Kitchen ({selectedKotCount})</span>

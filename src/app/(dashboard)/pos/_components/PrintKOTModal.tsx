@@ -13,7 +13,8 @@ import {
   AlertCircle,
   Clock,
   UtensilsCrossed,
-  Sparkles
+  Sparkles,
+  Loader2
 } from "lucide-react";
 
 export interface PrintableKotItem {
@@ -326,10 +327,19 @@ export default function PrintKOTModal({
               type="button"
               onClick={handleSubmit}
               disabled={loading || selectedCount === 0 || !tableNo.trim()}
-              className="px-4 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-amber-500/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+              className="px-4 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-amber-500/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:pointer-events-none"
             >
-              <Printer className="w-3.5 h-3.5" />
-              <span>{loading ? "Sending..." : `Print KOT (${selectedCount})`}</span>
+              {loading ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>{isUpdate ? "Updating & Printing KOT..." : "Creating & Printing KOT..."}</span>
+                </>
+              ) : (
+                <>
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{`Print KOT (${selectedCount})`}</span>
+                </>
+              )}
             </button>
           </div>
         </div>

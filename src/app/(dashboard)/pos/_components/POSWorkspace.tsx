@@ -231,7 +231,8 @@ export default function POSWorkspace({
   
   const [branchId, setBranchId] = useState(initialBranchId);
   const [paymentMode, setPaymentMode] = useState<"CASH" | "CARD" | "UPI" | "NET_BANKING" | "CHEQUE">("CASH");
-  const [loading, setLoading] = useState(false);
+  const [loadingAction, setLoadingAction] = useState<"HOLD" | "CREATE" | "KOT" | null>(null);
+  const loading = loadingAction !== null;
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   
   // Held orders list: initialized with DB held invoices
@@ -882,9 +883,10 @@ export default function POSWorkspace({
       return;
     }
 
-    setLoading(true);
+    setLoadingAction("HOLD");
 
-    const subtotalVal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    try {
+      const subtotalVal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
     let discountAmount = 0;
     if (discountType === "PERCENT") discountAmount = subtotalVal * (discountValue / 100);
     else if (discountType === "FLAT") discountAmount = discountValue;
@@ -980,8 +982,9 @@ export default function POSWorkspace({
       clearCart();
       setEditingSession(null);
     }
-
-    setLoading(false);
+    } finally {
+      setLoadingAction(null);
+    }
   };
 
   const deleteHeldOrder = async (id: string, dbId?: string) => {
@@ -1096,10 +1099,11 @@ export default function POSWorkspace({
       return;
     }
 
-    setLoading(true);
+    setLoadingAction("KOT");
     setMessage(null);
 
-    const currentBranch = branches.find((b) => b.id === branchId);
+    try {
+      const currentBranch = branches.find((b) => b.id === branchId);
 
     // Scenario A: Reprinting an existing KOT
     if (reprintTargetKot) {
@@ -1128,7 +1132,6 @@ export default function POSWorkspace({
         text: `Reprinting KOT #${reprintTargetKot.kotNo} (${selectedItems.length} selected items) sent to kitchen printer.`,
       });
       await executePrintKOT(printData);
-      setLoading(false);
       return;
     }
 
@@ -1217,8 +1220,9 @@ export default function POSWorkspace({
     } else {
       setMessage({ type: "error", text: res.error || "Failed to submit KOT." });
     }
-
-    setLoading(false);
+    } finally {
+      setLoadingAction(null);
+    }
   };
 
   const handleKOT = () => {
@@ -1248,10 +1252,11 @@ export default function POSWorkspace({
       return;
     }
 
-    setLoading(true);
+    setLoadingAction("CREATE");
     setMessage(null);
 
-    const cartInput = cart.map((item) => {
+    try {
+      const cartInput = cart.map((item) => {
       let displayName = item.name;
       if (item.specification) {
         displayName = `${displayName} (${item.specification})`;
@@ -1351,12 +1356,13 @@ export default function POSWorkspace({
       setEditingSession(null);
 
       // Trigger thermal/fallback print
-      executePrintInvoice(printData);
+      await executePrintInvoice(printData);
     } else {
       setMessage({ type: "error", text: res.error || "Failed to checkout invoice." });
     }
-
-    setLoading(false);
+    } finally {
+      setLoadingAction(null);
+    }
   };
 
   return (
@@ -1479,6 +1485,7 @@ export default function POSWorkspace({
           setPaymentMode={setPaymentMode}
           handleCheckout={handleCheckout}
           loading={loading}
+          loadingAction={loadingAction}
           billType={billType}
           handleHoldInvoice={handleHoldInvoice}
           isEditingHeld={editingSession?.type === "HELD"}
