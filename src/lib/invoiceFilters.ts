@@ -97,11 +97,10 @@ export const PAYMENT_MODES = [
 ] as const;
 
 export const DATE_PRESETS: { id: DatePreset; label: string }[] = [
-  { id: "ALL", label: "All Time" },
+  { id: "THIS_MONTH", label: "This Month" },
   { id: "TODAY", label: "Today" },
   { id: "YESTERDAY", label: "Yesterday" },
   { id: "LAST_WEEK", label: "Last Week" },
-  { id: "THIS_MONTH", label: "This Month" },
   { id: "LAST_MONTH", label: "Last Month" },
   { id: "CUSTOM", label: "Custom Range" },
 ];

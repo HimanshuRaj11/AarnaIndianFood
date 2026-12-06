@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ShoppingBag, Menu as MenuIcon, X, UtensilsCrossed, Phone, Clock } from "lucide-react";
 
@@ -67,9 +68,16 @@ export default function PublicLayout({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
           
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-600 flex items-center justify-center font-black text-white text-base shadow-lg shadow-orange-500/20 group-hover:scale-105 transition-transform">
-              <UtensilsCrossed className="w-5 h-5 text-white" />
+          <Link href="/" className="flex items-center gap-3 group">
+            <div className="w-11 h-11 rounded-xl bg-white border border-amber-400/50 p-1 flex items-center justify-center shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform overflow-hidden">
+              <Image 
+                src="/aarna.png" 
+                alt="Aarna Logo" 
+                width={44} 
+                height={44} 
+                className="w-full h-full object-contain"
+                priority
+              />
             </div>
             <div>
               <span className="text-lg font-black tracking-wider text-white uppercase block leading-none">AARNA</span>
@@ -175,9 +183,9 @@ export default function PublicLayout({
           
           {/* Brand Info */}
           <div className="space-y-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-amber-500 to-orange-600 flex items-center justify-center font-black text-white text-sm">
-                <UtensilsCrossed className="w-4 h-4 text-white" />
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white border border-amber-400/50 p-1 flex items-center justify-center shadow-md overflow-hidden">
+                <Image src="/aarna.png" alt="Aarna Logo" width={36} height={36} className="w-full h-full object-contain" />
               </div>
               <span className="text-base font-black text-white uppercase tracking-wider">AARNA FOODS</span>
             </div>

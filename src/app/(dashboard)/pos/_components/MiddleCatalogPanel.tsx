@@ -11,6 +11,8 @@ interface ProductItem {
   price: number;
   category: string;
   categories?: string[];
+  imageUrl?: string | null;
+  images?: string[];
   isAvailable: boolean;
   branchName?: string;
 }
@@ -125,10 +127,21 @@ export default function MiddleCatalogPanel({
                 {product.code}
               </div>
 
-              <div>
-                <h4 className="font-extrabold text-[13px] text-white group-hover:text-amber-500 transition-colors line-clamp-2 pr-10">
-                  {product.name}
-                </h4>
+              <div className="flex gap-2.5 items-start">
+                {(product.imageUrl || (product.images && product.images.length > 0)) && (
+                  <div className="w-10 h-10 rounded-xl overflow-hidden border border-zinc-800 shrink-0 bg-zinc-950 mt-0.5">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img 
+                      src={product.imageUrl || product.images?.[0] || ""} 
+                      alt={product.name} 
+                      className="w-full h-full object-cover" 
+                    />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <h4 className="font-extrabold text-[13px] text-white group-hover:text-amber-500 transition-colors line-clamp-2 pr-8">
+                    {product.name}
+                  </h4>
                 
                 {/* Category Tags */}
                 <div className="flex flex-wrap gap-1 mt-1.5">
@@ -154,6 +167,7 @@ export default function MiddleCatalogPanel({
                   </div>
                 )}
               </div>
+            </div>
 
               {billType !== "KOT" && (
                 <div className="flex justify-between items-end border-t border-zinc-850 pt-2.5 mt-2.5">

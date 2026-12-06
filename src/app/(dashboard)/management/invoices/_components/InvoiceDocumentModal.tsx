@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { exportInvoicesToExcel } from "@/lib/exportInvoicesExcel";
 import { restoreInvoices } from "../actions";
+import { usePrinter } from "@/components/PrinterContext";
 
 interface InvoiceDocumentModalProps {
   isOpen: boolean;
@@ -50,12 +51,15 @@ export default function InvoiceDocumentModal({
 }: InvoiceDocumentModalProps) {
   const [logoBase64, setLogoBase64] = useState<string | null>(null);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [isThermalPrinting, setIsThermalPrinting] = useState(false);
+  const [thermalPrintStatus, setThermalPrintStatus] = useState<string | null>(null);
   const [isRecovering, setIsRecovering] = useState(false);
   const [recoverySuccess, setRecoverySuccess] = useState(false);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"document" | "thermal">("document");
   const documentRef = useRef<HTMLDivElement>(null);
   const thermalRef = useRef<HTMLDivElement>(null);
+  const { config: printerConfig, connectionState, printFormattedDocument } = usePrinter();
 
   // Preload logo as base64 for jsPDF
   useEffect(() => {
@@ -157,8 +161,8 @@ export default function InvoiceDocumentModal({
     }
   };
 
-  // Dedicated clean printing via isolated hidden iframe
-  const handlePrint = (mode: "document" | "thermal" = viewMode) => {
+  // Dedicated clean printing via isolated hidden iframe (A4 or browser fallback)
+  const handleBrowserPrint = (mode: "document" | "thermal" = viewMode) => {
     const targetElement = mode === "document" ? documentRef.current : thermalRef.current;
     if (!targetElement) return;
 
@@ -256,6 +260,43 @@ export default function InvoiceDocumentModal({
     }, 450);
   };
 
+  const handlePrint = async (mode: "document" | "thermal" = viewMode) => {
+    setThermalPrintStatus(null);
+
+    if (mode === "thermal") {
+      const savedStationPrinter =
+        typeof window !== "undefined"
+          ? localStorage.getItem("aarna_user_receipt_printer") || ""
+          : "";
+      const targetPrinter =
+        savedStationPrinter.trim() || printerConfig.windowsPrinterName.trim();
+
+      const canDirectPrint =
+        printerConfig.transport !== "windows"
+          ? connectionState !== "disconnected"
+          : Boolean(targetPrinter);
+
+      if (canDirectPrint) {
+        setIsThermalPrinting(true);
+        const res = await printFormattedDocument(invoice, company, {
+          label: `Invoice #${numericInvoiceId}`,
+          overrideWindowsPrinterName: targetPrinter || undefined,
+        });
+        setIsThermalPrinting(false);
+
+        if (res.success) {
+          setThermalPrintStatus(
+            `Printed #${numericInvoiceId} to ${res.printerUsed || "thermal printer"}.`
+          );
+          return;
+        }
+        console.info("Direct thermal print failed, falling back to browser print:", res.error);
+      }
+    }
+
+    handleBrowserPrint(mode);
+  };
+
   const amountInWords = `${numberToWords(Math.round(invoice.total))} ${currencyCode} Only`;
 
   return (
@@ -338,12 +379,21 @@ export default function InvoiceDocumentModal({
             {/* Print Button */}
             <button
               type="button"
-              onClick={() => handlePrint(viewMode)}
-              className="flex items-center gap-2 px-3.5 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold rounded-xl text-xs border border-zinc-700 transition-all cursor-pointer shadow-sm"
-              title="Print Bill"
+              onClick={() => void handlePrint(viewMode)}
+              disabled={isThermalPrinting}
+              className="flex items-center gap-2 px-3.5 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold rounded-xl text-xs border border-zinc-700 transition-all cursor-pointer shadow-sm disabled:opacity-60"
+              title={
+                viewMode === "thermal"
+                  ? "Print directly to configured thermal printer (or browser fallback)"
+                  : "Print A4 Bill"
+              }
             >
-              <Printer className="w-4 h-4 text-amber-400" />
-              <span>Print</span>
+              {isThermalPrinting ? (
+                <Loader2 className="w-4 h-4 text-amber-400 animate-spin" />
+              ) : (
+                <Printer className="w-4 h-4 text-amber-400" />
+              )}
+              <span>{isThermalPrinting ? "Printing..." : "Print"}</span>
             </button>
 
             {/* Download PDF Button */}
@@ -392,6 +442,23 @@ export default function InvoiceDocumentModal({
             </button>
           </div>
         </div>
+
+        {/* DIRECT THERMAL PRINT FEEDBACK BANNER */}
+        {thermalPrintStatus && (
+          <div className="px-5 py-2 bg-emerald-950/60 border-b border-emerald-500/30 text-emerald-300 text-xs flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+              <span>{thermalPrintStatus}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setThermalPrintStatus(null)}
+              className="text-emerald-400 hover:text-white p-0.5 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* DELETED INVOICE ALERT & RECOVERY BANNER */}
         {invoice.isDeleted && !recoverySuccess && (

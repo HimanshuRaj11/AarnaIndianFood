@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { loginUser } from "../actions";
+import Image from "next/image";
 import { KeyRound, Mail, Loader2, AlertCircle } from "lucide-react";
 
 export default function LoginForm() {
@@ -39,11 +40,18 @@ export default function LoginForm() {
       <div className="absolute -bottom-20 -right-20 w-40 h-40 rounded-full bg-orange-600/10 blur-3xl pointer-events-none"></div>
 
       <div className="flex flex-col items-center mb-8">
-        <div className="p-3 bg-amber-500/10 rounded-2xl border border-amber-500/30 mb-3 text-amber-500">
-          <KeyRound className="w-6 h-6 animate-pulse" />
+        <div className="w-24 h-24 rounded-3xl bg-white border-2 border-amber-400/60 p-2.5 mb-3.5 shadow-2xl shadow-amber-500/25 flex items-center justify-center overflow-hidden ring-4 ring-white/10">
+          <Image
+            src="/aarna.png"
+            alt="Aarna Indian Food Logo"
+            width={84}
+            height={84}
+            className="w-full h-full object-contain"
+            priority
+          />
         </div>
-        <h2 className="text-2xl font-bold tracking-tight text-white">Aarna India Foods</h2>
-        <p className="text-zinc-400 text-sm mt-1">POS & Dashboard Portal</p>
+        <h2 className="text-2xl font-black tracking-tight text-white">Aarna Indian Food</h2>
+        <p className="text-zinc-400 text-xs mt-1 font-medium">POS & Enterprise Management Portal</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5">

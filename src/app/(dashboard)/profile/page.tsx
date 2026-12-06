@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { User, Mail, ShieldAlert, Award, Calendar, Landmark, MapPin, Receipt, ArrowRight, ReceiptCent } from "lucide-react";
 import UserPrinterPreferences from "./_components/UserPrinterPreferences";
+import UserProfileAvatar from "./_components/UserProfileAvatar";
 
 export const revalidate = 0; // Fresh details each load
 
@@ -99,10 +100,8 @@ export default async function ProfilePage() {
             <div className="absolute -top-10 -right-10 w-24 h-24 rounded-full bg-amber-500/5 blur-2xl group-hover:bg-amber-500/10 transition-all duration-300"></div>
             
             <div className="flex flex-col items-center text-center pb-5 border-b border-zinc-850">
-              <div className="w-16 h-16 rounded-2xl bg-zinc-950 border border-zinc-800 flex items-center justify-center text-amber-500 mb-4 shadow-inner">
-                <User className="w-8 h-8" />
-              </div>
-              <h2 className="text-lg font-black text-white">{user.name}</h2>
+              <UserProfileAvatar currentAvatar={user.avatarUrl} userName={user.name} />
+              <h2 className="text-lg font-black text-white mt-2">{user.name}</h2>
               <span className={`mt-1.5 px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${
                 user.role === "ADMIN" 
                   ? "bg-red-500/10 border-red-500/20 text-red-400"

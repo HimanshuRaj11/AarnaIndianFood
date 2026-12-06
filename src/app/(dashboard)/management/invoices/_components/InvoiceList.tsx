@@ -85,10 +85,11 @@ export default function InvoiceList({
   const [docLoadingId, setDocLoadingId] = useState<string | null>(null);
 
   // Filters state
+  const defaultDateRange = useMemo(() => getPresetDateRange("THIS_MONTH"), []);
   const [recordStatusFilter, setRecordStatusFilter] = useState<"ACTIVE" | "DELETED" | "ALL">("ACTIVE");
-  const [datePreset, setDatePreset] = useState<DatePreset>("ALL");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [datePreset, setDatePreset] = useState<DatePreset>("THIS_MONTH");
+  const [startDate, setStartDate] = useState(defaultDateRange.startDate);
+  const [endDate, setEndDate] = useState(defaultDateRange.endDate);
   const [paymentModeFilter, setPaymentModeFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -209,9 +210,10 @@ export default function InvoiceList({
 
   const handleClearFilters = () => {
     setRecordStatusFilter("ACTIVE");
-    setDatePreset("ALL");
-    setStartDate("");
-    setEndDate("");
+    const monthRange = getPresetDateRange("THIS_MONTH");
+    setDatePreset("THIS_MONTH");
+    setStartDate(monthRange.startDate);
+    setEndDate(monthRange.endDate);
     setPaymentModeFilter("ALL");
     setSearchQuery("");
     resetPagination();
@@ -240,9 +242,9 @@ export default function InvoiceList({
 
   const isAnyFilterActive =
     (canManage && recordStatusFilter !== "ACTIVE") ||
-    datePreset !== "ALL" ||
-    startDate !== "" ||
-    endDate !== "" ||
+    datePreset !== "THIS_MONTH" ||
+    startDate !== defaultDateRange.startDate ||
+    endDate !== defaultDateRange.endDate ||
     paymentModeFilter !== "ALL" ||
     searchQuery.trim() !== "";
 
@@ -441,7 +443,7 @@ export default function InvoiceList({
 
     if (
       !confirm(
-        "Re-sequence will arrange all remaining invoices consecutively by date as numbers (e.g. 1001, 1002, 1003...). Proceed?"
+        "Re-sequence will check active invoices for gaps, preserve all Track IDs, and renumber consecutive Invoice IDs from the earliest deleted item up to today's latest bill. Proceed?"
       )
     ) {
       return;
@@ -453,7 +455,13 @@ export default function InvoiceList({
 
     const res = await resequenceInvoices(branchId);
     if (res.success) {
-      setSuccess("Invoices re-sequenced consecutively successfully!");
+      if (res.updatedCount === 0) {
+        setSuccess("Invoices are already in consecutive order! No changes were needed.");
+      } else {
+        setSuccess(
+          `Successfully re-sequenced ${res.updatedCount} invoice(s) starting from #${res.firstUpdatedSeq} up to today's latest (#${res.latestSeq})! Track IDs were preserved.`
+        );
+      }
       const reload = await getBranchInvoices(branchId);
       if (reload.success && reload.invoices) {
         setInvoices(reload.invoices);

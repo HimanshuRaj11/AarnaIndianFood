@@ -150,6 +150,7 @@ export async function loginUser(prevState: any, formData: FormData) {
       email: user.email,
       role: user.role as any,
       branchId: user.branchId ? user.branchId : undefined,
+      avatarUrl: user.avatarUrl ? user.avatarUrl : undefined,
     });
 
     // Save as cookie

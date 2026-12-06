@@ -41,6 +41,7 @@ export default async function StaffPage() {
     email: u.email,
     role: u.role,
     phone: u.phone || "",
+    avatarUrl: u.avatarUrl || null,
     isActive: u.isActive,
     department: u.department || "",
     designation: u.designation || "",

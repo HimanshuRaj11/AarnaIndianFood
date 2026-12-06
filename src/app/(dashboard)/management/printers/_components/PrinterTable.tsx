@@ -94,7 +94,7 @@ export default function PrinterTable({ printers, branches }: PrinterTableProps) 
             <tr>
               <th className="px-6 py-4">Station Name</th>
               <th className="px-6 py-4">Branch Outlet</th>
-              <th className="px-6 py-4">Device Identifier (QZ / OS)</th>
+              <th className="px-6 py-4">Device Identifier (OS / Spooler)</th>
               <th className="px-6 py-4">Station Role</th>
               <th className="px-6 py-4 text-center">Default Station</th>
               <th className="px-6 py-4 text-right">Actions</th>

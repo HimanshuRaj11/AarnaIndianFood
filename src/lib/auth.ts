@@ -9,6 +9,7 @@ export interface UserPayload {
   email: string;
   role: "ADMIN" | "MANAGER" | "STAFF" | "OWNER";
   branchId?: string;
+  avatarUrl?: string;
 }
 
 export function signJWT(payload: UserPayload): string {

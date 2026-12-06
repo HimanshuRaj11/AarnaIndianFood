@@ -82,6 +82,8 @@ export default async function POSPage() {
     price: p.price,
     category: p.category,
     categories: p.categories && p.categories.length > 0 ? p.categories : [p.category],
+    imageUrl: p.imageUrl || (p.images && p.images[0]) || null,
+    images: p.images && p.images.length > 0 ? p.images : (p.imageUrl ? [p.imageUrl] : []),
     isAvailable: p.isAvailable,
     branchName: p.branchId ? branches.find((b) => b.id === p.branchId)?.name || "Unknown Branch" : "All Branches (Global)",
   }));

@@ -5,7 +5,9 @@ import { submitInvoice, submitKOT, updateKOT, holdBill, deleteHeldInvoice } from
 import { RotateCcw, Sparkles, ChefHat, PauseCircle, CheckCircle, FileText, ArrowUpRight, Printer } from "lucide-react";
 
 import { usePOSStore } from "@/lib/store";
-import { printInvoice, printKOT, connectPrinter } from "@/lib/printer/escpos";
+import { resolvePrinterName } from "@/lib/printer/escpos";
+import { usePrinter } from "@/components/PrinterContext";
+import PrinterConfigPanel from "@/components/PrinterConfigPanel";
 import { formatNumericInvoiceId } from "@/lib/formatInvoice";
 
 // Subcomponents
@@ -24,6 +26,8 @@ interface ProductItem {
   price: number;
   category: string;
   categories?: string[];
+  imageUrl?: string | null;
+  images?: string[];
   isAvailable: boolean;
   branchName?: string;
 }
@@ -294,18 +298,27 @@ export default function POSWorkspace({
     } catch (e) {}
   };
 
-  // Printer connection state
-  const [printerStatus, setPrinterStatus] = useState<"connected" | "disconnected" | "checking">("checking");
+  // PrinterContext integration (Windows Spooler RAW / Serial / WebUSB / LAN)
+  const {
+    config: printerConfig,
+    connectionState,
+    reconnectPrinter,
+    printFormattedDocument,
+  } = usePrinter();
+  const [showPrinterSetup, setShowPrinterSetup] = useState(false);
+
+  const printerStatus: "connected" | "disconnected" | "checking" =
+    connectionState === "connected" ||
+    connectionState === "lan-ready" ||
+    connectionState === "windows-ready"
+      ? "connected"
+      : connectionState === "connecting"
+        ? "checking"
+        : "disconnected";
 
   const checkPrinterConnection = async () => {
-    setPrinterStatus("checking");
-    const connected = await connectPrinter();
-    setPrinterStatus(connected ? "connected" : "disconnected");
+    await reconnectPrinter();
   };
-
-  useEffect(() => {
-    checkPrinterConnection();
-  }, []);
 
   const executePrintInvoice = async (invoiceData: any) => {
     const companyForPrint = {
@@ -320,18 +333,38 @@ export default function POSWorkspace({
       selectedPrinter: activeReceiptPrinter || invoiceData.selectedPrinter,
     };
 
-    // Attempt direct thermal ESC/POS print via QZ Tray
-    const res = await printInvoice(printPayload, companyForPrint);
+    const resolvedBranchPrinter = resolvePrinterName(printPayload, companyForPrint);
+    const targetWindowsPrinter =
+      activeReceiptPrinter ||
+      printerConfig.windowsPrinterName.trim() ||
+      resolvedBranchPrinter;
 
-    if (!res.success) {
-      console.info("Direct thermal printer unreachable, using browser print fallback:", res.error);
-      setPrintMode("INVOICE");
-      setPrintedInvoice(invoiceData);
-      setPrintedKOT(null);
-      setTimeout(() => {
-        window.print();
-      }, 250);
+    const shouldAttemptDirect =
+      printerConfig.transport !== "windows"
+        ? connectionState !== "disconnected"
+        : Boolean(targetWindowsPrinter);
+
+    if (shouldAttemptDirect) {
+      const res = await printFormattedDocument(printPayload, companyForPrint, {
+        label: `Invoice #${formatNumericInvoiceId(invoiceData.invoiceNo || invoiceData.invoiceId)}`,
+        overrideWindowsPrinterName: targetWindowsPrinter,
+      });
+
+      if (res.success) {
+        return;
+      }
+      console.info(
+        "Direct thermal printer unreachable, using browser print fallback:",
+        res.error
+      );
     }
+
+    setPrintMode("INVOICE");
+    setPrintedInvoice(invoiceData);
+    setPrintedKOT(null);
+    setTimeout(() => {
+      window.print();
+    }, 250);
   };
 
   const executePrintKOT = async (kotData: any) => {
@@ -344,21 +377,59 @@ export default function POSWorkspace({
 
     const printPayload = {
       ...kotData,
+      BillType: "KOT",
       selectedPrinter: activeKotPrinter || kotData.selectedPrinter,
     };
 
-    // Attempt direct thermal ESC/POS print via QZ Tray
-    const res = await printKOT(printPayload, companyForPrint);
+    const resolvedKotPrinter = resolvePrinterName(printPayload, companyForPrint);
+    const targetKotPrinter =
+      activeKotPrinter ||
+      resolvedKotPrinter ||
+      printerConfig.windowsPrinterName.trim();
 
-    if (!res.success) {
-      console.info("Direct thermal printer unreachable, using browser print fallback:", res.error);
-      setPrintMode("KOT");
-      setPrintedKOT(kotData);
-      setPrintedInvoice(null);
-      setTimeout(() => {
-        window.print();
-      }, 250);
+    const isDedicatedImpactKot =
+      Boolean(targetKotPrinter) &&
+      (/sp700|sp712|impact|dot/i.test(targetKotPrinter) ||
+        (printerConfig.windowsPrinterName.trim() !== "" &&
+          targetKotPrinter !== printerConfig.windowsPrinterName.trim() &&
+          printerConfig.language === "esc-pos" &&
+          /sp700|sp712/i.test(targetKotPrinter)));
+
+    const shouldAttemptDirect =
+      printerConfig.transport !== "windows"
+        ? connectionState !== "disconnected"
+        : Boolean(targetKotPrinter);
+
+    if (shouldAttemptDirect) {
+      const res = await printFormattedDocument(printPayload, companyForPrint, {
+        label: `KOT #${kotData.kotNo}`,
+        overrideWindowsPrinterName: targetKotPrinter,
+        overridePrintOptions: isDedicatedImpactKot
+          ? {
+              language: "star-line",
+              columns: 42,
+              cutMode: "none",
+              includeQr: false,
+              openDrawer: false,
+            }
+          : { openDrawer: false },
+      });
+
+      if (res.success) {
+        return;
+      }
+      console.info(
+        "Direct KOT thermal printer unreachable, using browser print fallback:",
+        res.error
+      );
     }
+
+    setPrintMode("KOT");
+    setPrintedKOT(kotData);
+    setPrintedInvoice(null);
+    setTimeout(() => {
+      window.print();
+    }, 250);
   };
 
   const reprintInvoice = (inv: RecentInvoiceItem) => {
@@ -1282,6 +1353,7 @@ export default function POSWorkspace({
         branches={branches}
         printerStatus={printerStatus}
         onReconnectPrinter={checkPrinterConnection}
+        onOpenPrinterSetup={() => setShowPrinterSetup(true)}
         activeReceiptPrinter={activeReceiptPrinter}
         setActiveReceiptPrinter={handleActiveReceiptPrinterChange}
         activeKotPrinter={activeKotPrinter}
@@ -1703,6 +1775,18 @@ export default function POSWorkspace({
         activeKotPrinter={activeKotPrinter}
         isUpdate={!!reprintTargetKot || editingSession?.type === "KOT"}
       />
+
+      {/* Station Printer Setup Modal */}
+      {showPrinterSetup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+          <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl">
+            <PrinterConfigPanel
+              compact
+              onClose={() => setShowPrinterSetup(false)}
+            />
+          </div>
+        </div>
+      )}
 
       {/* ============================================================ */}
       {/* THERMAL RECEIPT & KOT PRINT TARGET (#thermal-receipt-target) */}

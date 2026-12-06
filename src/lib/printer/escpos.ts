@@ -1,6 +1,35 @@
-import qz from "qz-tray";
-import { connectPrinter, disconnectPrinter, isPrinterConnected, getAvailablePrinters, getPrinterDetails } from "./qz";
-import { generateInvoice } from "./invoice";
+export interface PrinterStationRecord {
+  name: string;
+  printerName: string;
+  type: string;
+  isDefault: boolean;
+}
+
+export interface BranchPrinterRecord {
+  id?: string;
+  _id?: string;
+  printerName?: string | null;
+  printers?: PrinterStationRecord[];
+}
+
+export interface PrintCompanyContext {
+  userKotPrinter?: string | null;
+  userReceiptPrinter?: string | null;
+  branches?: BranchPrinterRecord[];
+  branch?: BranchPrinterRecord[];
+}
+
+export interface PrintableDocumentContext {
+  selectedPrinter?: string | null;
+  printerName?: string | null;
+  BillType?: string;
+  billType?: string;
+  invoiceId?: string | null;
+  invoiceNo?: string | null;
+  kotNo?: string | null;
+  branchId?: string | { id?: string; _id?: string } | null;
+  branch?: string | { id?: string; _id?: string } | null;
+}
 
 export interface PrintResult {
   success: boolean;
@@ -15,9 +44,12 @@ export interface PrintResult {
  * 3. Branch designated default printer for the role (RECEIPT or KOT)
  * 4. Any printer matching the role in that branch
  * 5. Branch legacy printerName attribute
- * 6. System default printer in QZ Tray
+ * 6. Local PC configured Windows printer in PrinterContext
  */
-export function resolvePrinterName(invoice: any, Company: any): string | undefined {
+export function resolvePrinterName(
+  invoice: PrintableDocumentContext | null | undefined,
+  Company: PrintCompanyContext | null | undefined
+): string | undefined {
   // 1. Direct explicit override
   if (invoice?.selectedPrinter && typeof invoice.selectedPrinter === "string" && invoice.selectedPrinter.trim() !== "") {
     return invoice.selectedPrinter.trim();
@@ -41,22 +73,20 @@ export function resolvePrinterName(invoice: any, Company: any): string | undefin
 
   // 3. Look up within matched branch
   const branches = Company?.branches || Company?.branch || [];
-  const invoiceBranchId = (
-    invoice?.branchId?.id ||
-    invoice?.branchId?._id ||
-    invoice?.branchId ||
-    invoice?.branch
-  )?.toString();
+  const rawBranch = invoice?.branchId ?? invoice?.branch;
+  const invoiceBranchId =
+    typeof rawBranch === "string"
+      ? rawBranch
+      : (rawBranch?.id || rawBranch?._id)?.toString();
 
   if (Array.isArray(branches) && invoiceBranchId) {
-    const matchedBranch = branches.find((b: any) => {
+    const matchedBranch = branches.find((b) => {
       const bId = (b?.id || b?._id)?.toString();
       return bId === invoiceBranchId;
     });
 
     if (matchedBranch) {
-      const printers: Array<{ name: string; printerName: string; type: string; isDefault: boolean }> =
-        matchedBranch.printers || [];
+      const printers = matchedBranch.printers || [];
 
       if (printers.length > 0) {
         if (isKOT) {
@@ -85,69 +115,7 @@ export function resolvePrinterName(invoice: any, Company: any): string | undefin
     }
   }
 
-  return undefined; // Targets system default printer in QZ Tray
+  return undefined;
 }
 
-/**
- * Converts a Uint8Array or byte array into a hex string for QZ Tray raw printing.
- */
-function toHexString(data: Uint8Array | string): string {
-  if (typeof data === "string") return data;
-  return Array.from(new Uint8Array(data))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-/**
- * Dispatches an ESC/POS print job for a finalized tax invoice.
- */
-export async function printInvoice(invoice: any, Company: any): Promise<PrintResult> {
-  try {
-    const isConnected = await connectPrinter();
-    if (!isConnected) {
-      return {
-        success: false,
-        error: "QZ Tray printer service is not connected or not running on this machine.",
-      };
-    }
-
-    const printerName = resolvePrinterName(invoice, Company);
-    const config = qz.configs.create(printerName || null);
-
-    const rawData = generateInvoice(invoice, Company);
-    const hexData = toHexString(rawData);
-
-    await qz.print(config, [
-      {
-        type: "raw",
-        format: "command",
-        flavor: "hex",
-        data: hexData,
-      },
-    ]);
-
-    return {
-      success: true,
-      printerUsed: printerName || "Default Printer",
-    };
-  } catch (err: any) {
-    console.error("Print Invoice Error:", err);
-    return {
-      success: false,
-      error: err?.message || "Failed to execute ESC/POS print command.",
-    };
-  }
-}
-
-/**
- * Dispatches an ESC/POS print job for a Kitchen Order Ticket (KOT).
- */
-export async function printKOT(kot: any, Company: any): Promise<PrintResult> {
-  const kotTicket = {
-    ...kot,
-    BillType: "KOT",
-  };
-  return printInvoice(kotTicket, Company);
-}
-
-export { connectPrinter, disconnectPrinter, isPrinterConnected, getAvailablePrinters, getPrinterDetails };
+export { generateInvoice } from "./invoice";

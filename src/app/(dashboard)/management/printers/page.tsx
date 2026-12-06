@@ -5,6 +5,7 @@ import { Printer, Radio, ChefHat, Receipt } from "lucide-react";
 import PrinterModal from "./_components/PrinterModal";
 import PrinterTable from "./_components/PrinterTable";
 import RefreshButton from "@/app/(dashboard)/_components/RefreshButton";
+import PrinterConfigPanel from "@/components/PrinterConfigPanel";
 
 export const revalidate = 0;
 
@@ -108,6 +109,9 @@ export default async function PrintersManagementPage() {
           </div>
         </div>
       </div>
+
+      {/* Station Local Printer & Bridge Setup */}
+      <PrinterConfigPanel />
 
       {/* Printers Table Component */}
       <PrinterTable printers={printers} branches={branches} />

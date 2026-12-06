@@ -29,6 +29,7 @@ export interface DetailedStaffMember {
   branchName: string;
   receiptPrinterName: string;
   kotPrinterName: string;
+  avatarUrl?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -82,9 +83,16 @@ export default function StaffDetailsModal({
         <div className="relative px-6 pt-6 pb-4 border-b border-zinc-800/80 bg-gradient-to-r from-zinc-900 via-zinc-900/90 to-amber-950/20">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white font-black text-base shadow-md shadow-orange-500/20">
-                {initials}
-              </div>
+              {staff.avatarUrl ? (
+                <div className="w-12 h-12 rounded-2xl overflow-hidden border border-amber-500/40 shadow-md shrink-0 bg-zinc-950">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={staff.avatarUrl} alt={staff.name} className="w-full h-full object-cover" />
+                </div>
+              ) : (
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white font-black text-base shadow-md shadow-orange-500/20">
+                  {initials}
+                </div>
+              )}
               <div>
                 <h3 className="text-lg font-bold text-white leading-tight">{staff.name}</h3>
                 <p className="text-zinc-400 text-xs mt-0.5">

@@ -25,6 +25,8 @@ export default async function PublicMenuPage() {
     price: p.price,
     description: p.description || "Freshly cooked to order with home-ground ingredients and classic recipe spices.",
     category: p.category,
+    imageUrl: p.imageUrl || (p.images && p.images[0]) || null,
+    images: p.images && p.images.length > 0 ? p.images : (p.imageUrl ? [p.imageUrl] : []),
   }));
 
   const company = await prisma.company.findFirst();

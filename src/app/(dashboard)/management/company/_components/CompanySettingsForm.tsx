@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { updateCompanyDetails } from "../actions";
-import { Loader2, CheckCircle, AlertCircle } from "lucide-react";
+import { uploadFileToCloud } from "@/lib/clientUpload";
+import { Loader2, CheckCircle, AlertCircle, UploadCloud } from "lucide-react";
 
 interface CompanySettingsFormProps {
   company: any;
@@ -15,7 +16,24 @@ export default function CompanySettingsForm({ company }: CompanySettingsFormProp
   const [website, setWebsite] = useState(company?.website || "");
   const [gstNumber, setGstNumber] = useState(company?.VATNumber || "");
   const [logoUrl, setLogoUrl] = useState(company?.logoUrl || "");
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [description, setDescription] = useState(company?.description || "");
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingLogo(true);
+    try {
+      const url = await uploadFileToCloud(file, "company");
+      setLogoUrl(url);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to upload logo.";
+      alert("Logo upload failed: " + msg);
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
   
   const [street, setStreet] = useState(company?.street || "");
   const [city, setCity] = useState(company?.city || "");
@@ -130,13 +148,39 @@ export default function CompanySettingsForm({ company }: CompanySettingsFormProp
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-zinc-300 uppercase">Logo URL</label>
-            <input
-              type="text"
-              value={logoUrl}
-              onChange={(e) => setLogoUrl(e.target.value)}
-              className="w-full px-4.5 py-2.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:border-amber-500/50 transition-all"
-            />
+            <label className="text-xs font-semibold text-zinc-300 uppercase">Logo (URL or S3 Upload)</label>
+            <div className="flex gap-2 items-center">
+              <input
+                type="text"
+                value={logoUrl}
+                placeholder="/aarna.png or S3 Image URL"
+                onChange={(e) => setLogoUrl(e.target.value)}
+                className="flex-1 px-4.5 py-2.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:border-amber-500/50 transition-all"
+              />
+              <label className="px-3.5 py-2.5 bg-zinc-850 hover:bg-zinc-800 text-xs font-bold text-amber-400 rounded-xl border border-zinc-750 cursor-pointer flex items-center gap-1.5 shrink-0 transition-colors">
+                <UploadCloud className="w-4 h-4" />
+                <span>{uploadingLogo ? "Uploading..." : "Upload Logo"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleLogoUpload}
+                  disabled={uploadingLogo}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            {logoUrl && (
+              <div className="mt-2.5 flex items-center gap-3 p-2 bg-zinc-950/60 border border-zinc-800 rounded-xl">
+                <div className="w-12 h-12 rounded-lg bg-white border border-amber-400/40 p-1 flex items-center justify-center shadow-md overflow-hidden shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={logoUrl} alt="Logo preview" className="w-full h-full object-contain" />
+                </div>
+                <div className="text-[11px] text-zinc-400">
+                  <span className="text-zinc-200 font-semibold block">Logo Active Preview</span>
+                  <span>Rendered on crisp white background for transparent assets.</span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
         <div className="space-y-1.5">

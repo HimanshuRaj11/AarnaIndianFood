@@ -188,9 +188,16 @@ export default function StaffTable({
                         className="flex items-center gap-3 group/name cursor-pointer"
                         title="Open staff profile and invoices page"
                       >
-                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-zinc-800 to-zinc-900 border border-zinc-700/60 flex items-center justify-center text-xs font-bold text-amber-400 shrink-0 group-hover/name:border-amber-500/50 group-hover/name:scale-105 transition-all">
-                          {initials}
-                        </div>
+                        {member.avatarUrl ? (
+                          <div className="w-9 h-9 rounded-xl overflow-hidden border border-zinc-700/60 shrink-0 bg-zinc-950 group-hover/name:border-amber-500/50 group-hover/name:scale-105 transition-all">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={member.avatarUrl} alt={member.name} className="w-full h-full object-cover" />
+                          </div>
+                        ) : (
+                          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-zinc-800 to-zinc-900 border border-zinc-700/60 flex items-center justify-center text-xs font-bold text-amber-400 shrink-0 group-hover/name:border-amber-500/50 group-hover/name:scale-105 transition-all">
+                            {initials}
+                          </div>
+                        )}
                         <div>
                           <div className="font-semibold text-white text-xs group-hover/name:text-amber-400 transition-colors flex items-center gap-1">
                             <span>{member.name}</span>

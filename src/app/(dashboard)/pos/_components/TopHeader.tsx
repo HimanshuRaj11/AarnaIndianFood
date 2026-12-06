@@ -1,8 +1,9 @@
 "use client";
 
 import React from "react";
-import { Building2, Printer, RefreshCw, Receipt, ChefHat } from "lucide-react";
+import { Building2, Printer, RefreshCw, Receipt, ChefHat, Settings2 } from "lucide-react";
 import RefreshButton from "@/app/(dashboard)/_components/RefreshButton";
+import { usePrinter } from "@/components/PrinterContext";
 
 export interface PrinterStationItem {
   id: string;
@@ -26,6 +27,7 @@ interface TopHeaderProps {
   }>;
   printerStatus?: "connected" | "disconnected" | "checking";
   onReconnectPrinter?: () => void;
+  onOpenPrinterSetup?: () => void;
   activeReceiptPrinter?: string;
   setActiveReceiptPrinter?: (val: string) => void;
   activeKotPrinter?: string;
@@ -41,12 +43,33 @@ export default function TopHeader({
   branches,
   printerStatus = "checking",
   onReconnectPrinter,
+  onOpenPrinterSetup,
   activeReceiptPrinter = "",
   setActiveReceiptPrinter,
   activeKotPrinter = "",
   setActiveKotPrinter,
   availablePrinters = [],
 }: TopHeaderProps) {
+  const { config, hydrated, connectionState, reconnectPrinter, refreshWindowsPrinters } =
+    usePrinter();
+
+  const isThermalReady =
+    connectionState === "connected" ||
+    connectionState === "lan-ready" ||
+    connectionState === "windows-ready";
+
+  const statusLabel = !hydrated
+    ? "Checking..."
+    : connectionState === "windows-ready"
+      ? `Win: ${config.windowsPrinterName}`
+      : connectionState === "lan-ready"
+        ? `LAN: ${config.lanIp}`
+        : connectionState === "connected"
+          ? "Thermal Ready"
+          : connectionState === "connecting" || printerStatus === "checking"
+            ? "Connecting..."
+            : "Setup Printer";
+
   const receiptStations = availablePrinters.filter(
     (p) => p.type === "RECEIPT" || p.type === "BOTH"
   );
@@ -118,38 +141,45 @@ export default function TopHeader({
           </div>
         )}
 
-        {/* Printer status indicator */}
+        {/* Printer status indicator & Setup trigger */}
         <div className="flex items-center gap-2 bg-zinc-950 border border-zinc-850 rounded-xl px-2.5 py-1.5 shadow-inner">
-          <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onOpenPrinterSetup}
+            className="flex items-center gap-1.5 cursor-pointer group"
+            title="Open Station Printer Setup (Windows Spooler / Serial / USB / LAN)"
+          >
             <span
               className={`w-2 h-2 rounded-full ${
-                printerStatus === "connected"
+                isThermalReady
                   ? "bg-emerald-500 shadow-sm shadow-emerald-500/50"
-                  : printerStatus === "checking"
-                  ? "bg-amber-400 animate-pulse"
-                  : "bg-zinc-600"
+                  : connectionState === "connecting"
+                    ? "bg-amber-400 animate-pulse"
+                    : "bg-zinc-600"
               }`}
             />
-            <Printer className="w-3.5 h-3.5 text-zinc-400" />
-            <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
-              {printerStatus === "connected"
-                ? "QZ Ready"
-                : printerStatus === "checking"
-                ? "Checking..."
-                : "Offline (Browser Print)"}
+            <Printer className="w-3.5 h-3.5 text-zinc-400 group-hover:text-amber-400 transition-colors" />
+            <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-300 group-hover:text-white max-w-[140px] truncate transition-colors">
+              {statusLabel}
             </span>
-          </div>
+            <Settings2 className="w-3 h-3 text-zinc-500 group-hover:text-amber-400 transition-colors" />
+          </button>
 
-          {onReconnectPrinter && (
-            <button
-              type="button"
-              onClick={onReconnectPrinter}
-              title="Refresh Printer Connection"
-              className="text-zinc-500 hover:text-amber-400 p-0.5 rounded transition-colors cursor-pointer"
-            >
-              <RefreshCw className="w-2.5 h-2.5" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (config.transport === "windows") {
+                void refreshWindowsPrinters();
+              } else {
+                void reconnectPrinter();
+              }
+              onReconnectPrinter?.();
+            }}
+            title="Refresh Printer Connection"
+            className="text-zinc-500 hover:text-amber-400 p-0.5 rounded transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-2.5 h-2.5" />
+          </button>
         </div>
 
         {/* Branch Switcher (Admin) or Active Branch display */}

@@ -22,8 +22,13 @@ if (globalForPrisma.prisma) {
   const pRecord = globalForPrisma.prisma as unknown as Record<string, unknown>;
   const isStale =
     !('printer' in pRecord) ||
+    !('trackedDocument' in pRecord) ||
     // @ts-expect-error runtime check for updated schema fields
-    !pRecord._runtimeDataModel?.models?.InvoiceItem?.fields?.some((f: { name: string }) => f.name === 'category');
+    !pRecord._runtimeDataModel?.models?.InvoiceItem?.fields?.some((f: { name: string }) => f.name === 'category') ||
+    // @ts-expect-error runtime check for avatarUrl on User model
+    !pRecord._runtimeDataModel?.models?.User?.fields?.some((f: { name: string }) => f.name === 'avatarUrl') ||
+    // @ts-expect-error runtime check for images on Product model
+    !pRecord._runtimeDataModel?.models?.Product?.fields?.some((f: { name: string }) => f.name === 'images');
   if (isStale) {
     globalForPrisma.prisma = undefined;
   }

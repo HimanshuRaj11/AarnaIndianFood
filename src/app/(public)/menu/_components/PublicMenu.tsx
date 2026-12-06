@@ -10,6 +10,8 @@ interface Product {
   price: number;
   description: string;
   category: string;
+  imageUrl?: string | null;
+  images?: string[];
 }
 
 interface PublicMenuProps {
@@ -124,20 +126,41 @@ export default function PublicMenu({ initialProducts, categories, currencySymbol
             return (
               <div
                 key={product.id}
-                className="bg-zinc-900/40 border border-zinc-850 hover:border-zinc-800 rounded-2xl p-5 flex flex-col justify-between hover:bg-zinc-900/60 transition-all duration-300"
+                className="bg-zinc-900/40 border border-zinc-850 hover:border-zinc-800 rounded-2xl flex flex-col justify-between overflow-hidden hover:bg-zinc-900/60 hover:shadow-xl hover:shadow-black/25 transition-all duration-300 group"
               >
                 <div>
-                  <div className="flex justify-between items-start gap-4">
-                    <h3 className="font-extrabold text-white text-base leading-snug">
-                      {product.name}
-                    </h3>
-                    <span className="text-[9px] bg-zinc-800 text-zinc-400 px-2 py-0.5 rounded font-mono">
-                      {product.code}
-                    </span>
+                  {/* Image banner */}
+                  {(product.imageUrl || (product.images && product.images.length > 0)) && (
+                    <div className="relative w-full h-40 bg-zinc-950 overflow-hidden border-b border-zinc-850">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={product.imageUrl || product.images?.[0] || ""}
+                        alt={product.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                      <div className="absolute top-2.5 right-2.5">
+                        <span className="text-[9px] bg-black/80 backdrop-blur-md text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-md font-mono font-bold uppercase">
+                          {product.code}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="p-5">
+                    <div className="flex justify-between items-start gap-4">
+                      <h3 className="font-extrabold text-white text-base leading-snug group-hover:text-amber-400 transition-colors">
+                        {product.name}
+                      </h3>
+                      {!(product.imageUrl || (product.images && product.images.length > 0)) && (
+                        <span className="text-[9px] bg-zinc-800 text-zinc-400 px-2 py-0.5 rounded font-mono">
+                          {product.code}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-zinc-400 text-xs mt-2 line-clamp-3 leading-relaxed font-medium">
+                      {product.description}
+                    </p>
                   </div>
-                  <p className="text-zinc-400 text-xs mt-2 line-clamp-3 leading-relaxed font-medium">
-                    {product.description}
-                  </p>
                 </div>
 
                 <div className="flex items-center justify-between border-t border-zinc-850 mt-5 pt-4">

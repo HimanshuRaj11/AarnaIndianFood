@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { createPrinter, updatePrinter } from "../actions";
-import { Plus, X, Loader2, AlertCircle, Edit, Printer as PrinterIcon, RefreshCw, CheckCircle2 } from "lucide-react";
-import { getAvailablePrinters } from "@/lib/printer/qz";
+import { Plus, X, Loader2, AlertCircle, Edit, Printer as PrinterIcon, RefreshCw } from "lucide-react";
+import { usePrinter } from "@/components/PrinterContext";
 
 interface Branch {
   id: string;
@@ -26,28 +26,26 @@ export default function PrinterModal({ printer, branches }: PrinterModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Auto-detect local printers via QZ Tray
-  const [detecting, setDetecting] = useState(false);
-  const [detectedPrinters, setDetectedPrinters] = useState<string[]>([]);
+  // Auto-detect local Windows printers via Print Bridge / Spooler
+  const {
+    windowsPrinters,
+    loadingPrinters: detecting,
+    refreshWindowsPrinters,
+  } = usePrinter();
   const [detectNotice, setDetectNotice] = useState<string | null>(null);
 
   const isEdit = !!printer;
 
   const handleDetectPrinters = async () => {
-    setDetecting(true);
     setDetectNotice(null);
-    try {
-      const list = await getAvailablePrinters();
-      if (list && list.length > 0) {
-        setDetectedPrinters(list);
-        setDetectNotice(`Found ${list.length} printer(s) on this device.`);
-      } else {
-        setDetectNotice("No printers returned. Ensure QZ Tray desktop app is active.");
-      }
-    } catch {
-      setDetectNotice("Could not reach QZ Tray. Please ensure the desktop client is running.");
+    await refreshWindowsPrinters();
+    if (windowsPrinters.length > 0) {
+      setDetectNotice(`Found ${windowsPrinters.length} printer(s) on this device.`);
+    } else {
+      setDetectNotice(
+        "Scan complete. If no printers appear, ensure Windows Print Bridge (pos-print-bridge.bat) is running."
+      );
     }
-    setDetecting(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -183,7 +181,7 @@ export default function PrinterModal({ printer, branches }: PrinterModalProps) {
               <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-zinc-300 uppercase block">
-                    OS / QZ Tray Device Name
+                    OS / Windows Printer Device Name
                   </label>
                   <button
                     type="button"
@@ -207,15 +205,15 @@ export default function PrinterModal({ printer, branches }: PrinterModalProps) {
                 />
 
                 <datalist id="detected-printers-list">
-                  {detectedPrinters.map((p, idx) => (
+                  {windowsPrinters.map((p, idx) => (
                     <option key={idx} value={p} />
                   ))}
                 </datalist>
 
-                {detectedPrinters.length > 0 && (
+                {windowsPrinters.length > 0 && (
                   <div className="flex items-center gap-2 flex-wrap pt-1">
                     <span className="text-[10px] text-zinc-500 font-semibold">Detected:</span>
-                    {detectedPrinters.map((p, idx) => (
+                    {windowsPrinters.map((p, idx) => (
                       <button
                         key={idx}
                         type="button"

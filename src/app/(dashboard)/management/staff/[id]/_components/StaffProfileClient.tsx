@@ -29,6 +29,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   FileSpreadsheet,
+  FileText,
   RotateCcw,
   Trash2,
   CheckCircle2,
@@ -101,10 +102,11 @@ export default function StaffProfileClient({
   // Filters state
   const [recordStatusFilter, setRecordStatusFilter] = useState<"ACTIVE" | "DELETED" | "ALL">("ACTIVE");
   const [searchTerm, setSearchTerm] = useState("");
+  const defaultDateRange = useMemo(() => getPresetDateRange("THIS_MONTH"), []);
   const [paymentFilter, setPaymentFilter] = useState("ALL");
-  const [datePreset, setDatePreset] = useState<DatePreset>("ALL");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [datePreset, setDatePreset] = useState<DatePreset>("THIS_MONTH");
+  const [startDate, setStartDate] = useState(defaultDateRange.startDate);
+  const [endDate, setEndDate] = useState(defaultDateRange.endDate);
   const [branchFilter, setBranchFilter] = useState("ALL");
 
   // Pagination state
@@ -185,9 +187,10 @@ export default function StaffProfileClient({
     setRecordStatusFilter("ACTIVE");
     setSearchTerm("");
     setPaymentFilter("ALL");
-    setDatePreset("ALL");
-    setStartDate("");
-    setEndDate("");
+    const monthRange = getPresetDateRange("THIS_MONTH");
+    setDatePreset("THIS_MONTH");
+    setStartDate(monthRange.startDate);
+    setEndDate(monthRange.endDate);
     setBranchFilter("ALL");
     resetPagination();
   };
@@ -208,9 +211,9 @@ export default function StaffProfileClient({
     (isAdmin && recordStatusFilter !== "ACTIVE") ||
     searchTerm.trim() !== "" ||
     paymentFilter !== "ALL" ||
-    datePreset !== "ALL" ||
-    startDate !== "" ||
-    endDate !== "" ||
+    datePreset !== "THIS_MONTH" ||
+    startDate !== defaultDateRange.startDate ||
+    endDate !== defaultDateRange.endDate ||
     branchFilter !== "ALL";
 
   // Filter invoices created by this staff member
@@ -385,6 +388,16 @@ export default function StaffProfileClient({
               <span>Edit Staff Details</span>
             </button>
           )}
+
+          {/* Expiration & Document Tracking Shortcut */}
+          <Link
+            href="/management/document-alerts"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 hover:text-amber-300 font-bold rounded-xl text-xs border border-amber-500/30 transition-all cursor-pointer"
+            title="Track staff licenses, visas, passports, or permits"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>Document Alerts</span>
+          </Link>
 
           {/* Official Document Generator Dropdown / Links */}
           <div className="flex items-center gap-2">

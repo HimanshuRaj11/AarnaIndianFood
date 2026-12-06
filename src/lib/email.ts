@@ -1,0 +1,289 @@
+import nodemailer, { Transporter } from "nodemailer";
+import prisma from "@/lib/prisma";
+
+export interface DocumentExpiryEmailPayload {
+  documentId: string;
+  documentTitle: string;
+  documentType: string;
+  documentNumber?: string | null;
+  staffName?: string | null;
+  staffEmail?: string | null;
+  branchName?: string | null;
+  expiryDate: Date;
+  daysRemaining: number;
+  recipientEmails: string[];
+  notes?: string | null;
+}
+
+let transporterInstance: Transporter | null = null;
+
+function getEmailTransporter(): Transporter | null {
+  const host = process.env.SMTP_HOST;
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+
+  if (!host || !user || !pass) {
+    return null;
+  }
+
+  if (!transporterInstance) {
+    const port = parseInt(process.env.SMTP_PORT || "587", 10);
+    const secure = process.env.SMTP_SECURE === "true" || port === 465;
+
+    transporterInstance = nodemailer.createTransport({
+      host,
+      port,
+      secure,
+      auth: {
+        user,
+        pass,
+      },
+      tls: {
+        rejectUnauthorized: false, // Prevents self-signed cert issues in varied server environments
+      },
+    });
+  }
+
+  return transporterInstance;
+}
+
+/**
+ * Generate a responsive HTML email for document expiration alerts
+ */
+function buildExpiryEmailHtml(payload: DocumentExpiryEmailPayload): string {
+  const {
+    documentTitle,
+    documentType,
+    documentNumber,
+    staffName,
+    branchName,
+    expiryDate,
+    daysRemaining,
+    notes,
+  } = payload;
+
+  const formattedDate = new Intl.DateTimeFormat("en-US", {
+    dateStyle: "full",
+  }).format(expiryDate);
+
+  const isExpired = daysRemaining <= 0;
+  const isCritical = daysRemaining <= 10 && !isExpired;
+
+  const statusBg = isExpired ? "#ef4444" : isCritical ? "#f97316" : "#eab308";
+  const statusLabel = isExpired
+    ? "EXPIRED DOCUMENT"
+    : isCritical
+    ? `CRITICAL: EXPIRES IN ${daysRemaining} DAY${daysRemaining === 1 ? "" : "S"}`
+    : `UPCOMING EXPIRATION: ${daysRemaining} DAYS REMAINING`;
+
+  const urgencyMessage = isExpired
+    ? `This document expired on <strong>${formattedDate}</strong> (${Math.abs(daysRemaining)} days ago). Urgent action is required to avoid compliance, legal, or operational interruptions.`
+    : isCritical
+    ? `This document will expire in <strong>${daysRemaining} day${daysRemaining === 1 ? "" : "s"}</strong> on <strong>${formattedDate}</strong>. Since less than 10 days remain and no renewal has been recorded, daily reminder notices will be triggered.`
+    : `This document is scheduled to expire next month on <strong>${formattedDate}</strong> (${daysRemaining} days remaining). Alternate day reminders have commenced.`;
+
+  return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Document Expiration Alert</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #09090b; color: #f4f4f5; margin: 0; padding: 24px; }
+    .container { max-width: 620px; margin: 0 auto; background-color: #18181b; border: 1px solid #27272a; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    .header { padding: 32px 32px 24px; background: linear-gradient(135deg, #18181b 0%, #27272a 100%); border-bottom: 1px solid #27272a; text-align: left; }
+    .brand-badge { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: #f59e0b; margin-bottom: 8px; }
+    .title { font-size: 22px; font-weight: 800; color: #ffffff; margin: 0; letter-spacing: -0.5px; }
+    .status-banner { display: inline-block; margin-top: 16px; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 800; letter-spacing: 0.5px; color: #ffffff; background-color: ${statusBg}; }
+    .body-content { padding: 32px; }
+    .notice-box { background-color: #27272a50; border-left: 4px solid ${statusBg}; padding: 14px 18px; border-radius: 8px; margin-bottom: 24px; font-size: 14px; line-height: 1.6; color: #d4d4d8; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 28px; }
+    .details-table td { padding: 12px 14px; border-bottom: 1px solid #27272a; font-size: 13px; }
+    .details-table tr:last-child td { border-bottom: none; }
+    .label { color: #a1a1aa; font-weight: 600; width: 38%; }
+    .value { color: #ffffff; font-weight: 700; }
+    .action-button { display: inline-block; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #000000; font-weight: 800; font-size: 14px; padding: 14px 28px; text-decoration: none; border-radius: 10px; text-align: center; margin-top: 8px; }
+    .footer { padding: 24px 32px; background-color: #121215; border-top: 1px solid #27272a; font-size: 12px; color: #71717a; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="brand-badge">AARNA INDIAN FOOD &bull; COMPLIANCE SYSTEM</div>
+      <h1 class="title">Document Expiration Notice</h1>
+      <div class="status-banner">${statusLabel}</div>
+    </div>
+
+    <div class="body-content">
+      <div class="notice-box">
+        ${urgencyMessage}
+      </div>
+
+      <table class="details-table">
+        <tr>
+          <td class="label">Document Name</td>
+          <td class="value">${documentTitle}</td>
+        </tr>
+        <tr>
+          <td class="label">Document Category / Type</td>
+          <td class="value">${documentType.replace(/_/g, " ")}</td>
+        </tr>
+        ${
+          documentNumber
+            ? `<tr>
+                 <td class="label">Reference / Doc #</td>
+                 <td class="value">${documentNumber}</td>
+               </tr>`
+            : ""
+        }
+        ${
+          staffName
+            ? `<tr>
+                 <td class="label">Staff Member</td>
+                 <td class="value">${staffName} ${payload.staffEmail ? `(${payload.staffEmail})` : ""}</td>
+               </tr>`
+            : ""
+        }
+        <tr>
+          <td class="label">Assigned Branch</td>
+          <td class="value">${branchName || "All Branches / General"}</td>
+        </tr>
+        <tr>
+          <td class="label">Expiration Date</td>
+          <td class="value" style="color: ${statusBg}; font-size: 14px;">${formattedDate}</td>
+        </tr>
+        ${
+          notes
+            ? `<tr>
+                 <td class="label">Notes / Instructions</td>
+                 <td class="value" style="color: #a1a1aa; font-weight: 400;">${notes}</td>
+               </tr>`
+            : ""
+        }
+      </table>
+
+      <div style="text-align: center; margin: 32px 0 16px;">
+        <p style="font-size: 13px; color: #a1a1aa; margin-bottom: 12px;">
+          Log into the management dashboard to record renewal or update document status:
+        </p>
+        <a href="${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/management/document" class="action-button">
+          Open Document Management
+        </a>
+      </div>
+    </div>
+
+    <div class="footer">
+      <p style="margin: 0 0 6px;">
+        This automated notification was generated by the Aarna Indian Food Automated Expiration Monitor.
+      </p>
+      <p style="margin: 0;">
+        Reminders will recur based on compliance urgency until action is taken in the system.
+      </p>
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+/**
+ * Dispatch notification email to all recipients
+ */
+export async function sendDocumentExpiryEmail(
+  payload: DocumentExpiryEmailPayload
+): Promise<{ success: boolean; sentCount: number; errors: string[] }> {
+  const recipients = Array.from(
+    new Set(
+      payload.recipientEmails
+        .map((e) => e.trim().toLowerCase())
+        .filter((e) => e.includes("@"))
+    )
+  );
+
+  if (recipients.length === 0) {
+    return { success: false, sentCount: 0, errors: ["No valid recipient email addresses specified."] };
+  }
+
+  const transporter = getEmailTransporter();
+  const errors: string[] = [];
+  let sentCount = 0;
+
+  const isExpired = payload.daysRemaining <= 0;
+  const isCritical = payload.daysRemaining <= 10 && !isExpired;
+  const urgencyPrefix = isExpired ? "[EXPIRED] " : isCritical ? "[CRITICAL ALERT] " : "[UPCOMING EXPIRY] ";
+  const subject = `${urgencyPrefix}${payload.documentTitle} (${payload.documentType.replace(/_/g, " ")}) - Expiration Notice`;
+
+  const html = buildExpiryEmailHtml(payload);
+  const from = process.env.SMTP_FROM || '"Aarna Indian Food Compliance" <no-reply@aarna-food.com>';
+
+  // If no SMTP configured yet, record simulation in log so system stays operable and admins see it
+  if (!transporter) {
+    console.warn(
+      `[EmailService] SMTP credentials not set in environment. Simulating dispatch for doc: "${payload.documentTitle}" to recipients: ${recipients.join(", ")}`
+    );
+
+    for (const email of recipients) {
+      await prisma.emailNotificationLog.create({
+        data: {
+          documentId: payload.documentId,
+          recipientEmail: email,
+          subject,
+          status: "FAILED",
+          errorMessage: "SMTP credentials not configured in .env (SMTP_HOST, SMTP_USER, SMTP_PASS)",
+        },
+      });
+    }
+
+    return {
+      success: false,
+      sentCount: 0,
+      errors: [
+        "SMTP not configured. Please define SMTP_HOST, SMTP_PORT, SMTP_USER, and SMTP_PASS in .env file to enable live email delivery.",
+      ],
+    };
+  }
+
+  for (const recipient of recipients) {
+    try {
+      await transporter.sendMail({
+        from,
+        to: recipient,
+        subject,
+        html,
+      });
+
+      await prisma.emailNotificationLog.create({
+        data: {
+          documentId: payload.documentId,
+          recipientEmail: recipient,
+          subject,
+          status: "SENT",
+        },
+      });
+
+      sentCount++;
+    } catch (err: any) {
+      console.error(`[EmailService] Failed to send email to ${recipient}:`, err);
+      const errMsg = err?.message || "Unknown error";
+      errors.push(`${recipient}: ${errMsg}`);
+
+      await prisma.emailNotificationLog.create({
+        data: {
+          documentId: payload.documentId,
+          recipientEmail: recipient,
+          subject,
+          status: "FAILED",
+          errorMessage: errMsg,
+        },
+      });
+    }
+  }
+
+  return {
+    success: sentCount > 0,
+    sentCount,
+    errors,
+  };
+}
+

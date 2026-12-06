@@ -278,46 +278,102 @@ export async function resequenceInvoices(branchId: string) {
       return { success: false, error: "Selected branch does not exist." };
     }
 
-    // Fetch all active invoices sorted by creation date
+    // Step 1: Lightweight fetch of active invoices sorted by creation date
+    // Note: Selecting only id and invoiceId keeps memory overhead minimal even for massive databases
     const invoices = await prisma.invoice.findMany({
       where: { branchId, delete: false },
-      orderBy: { createdAt: "asc" },
+      orderBy: [
+        { createdAt: "asc" },
+        { id: "asc" },
+      ],
+      select: {
+        id: true,
+        invoiceId: true,
+      },
     });
 
-    // Transactionally update all invoice sequences and sync branch counter
-    await prisma.$transaction(async (tx) => {
-      let index = 1;
-      for (const inv of invoices) {
-        const newInvoiceId = String(1000 + index);
-        const newTrackId = String(1000 + index);
-        
-        // Update Invoice ID and Tracking Ref as pure numbers (e.g. 1001, 1523)
-        await tx.invoice.update({
-          where: { id: inv.id },
-          data: { 
-            invoiceId: newInvoiceId,
-            invoiceIdTrack: newTrackId,
-          },
-        });
+    if (invoices.length === 0) {
+      return { success: true, message: "No active invoices found to resequence.", updatedCount: 0 };
+    }
 
-        // Sync linked KOTs invoice ID
-        await tx.kOT.updateMany({
-          where: { invoiceMongoId: inv.id },
-          data: { invoiceId: newInvoiceId },
-        });
-
-        index++;
+    // Step 2: Detect the FIRST gap / mismatch index
+    let firstMismatchIndex = -1;
+    for (let i = 0; i < invoices.length; i++) {
+      const expectedId = String(1000 + i + 1);
+      if (invoices[i].invoiceId !== expectedId) {
+        firstMismatchIndex = i;
+        break;
       }
+    }
 
-      // Reset branch's current sequence tracker
-      await tx.branch.update({
-        where: { id: branchId },
-        data: { invoiceSequence: 1000 + invoices.length },
-      });
+    // If no mismatch found, all invoices are already in perfect consecutive sequence!
+    const finalSequence = 1000 + invoices.length;
+    if (firstMismatchIndex === -1) {
+      // Synchronize branch counter if needed
+      if (branch.invoiceSequence !== finalSequence) {
+        await prisma.branch.update({
+          where: { id: branchId },
+          data: { invoiceSequence: finalSequence },
+        });
+      }
+      return { 
+        success: true, 
+        message: "Invoices are already consecutively sequenced. No changes needed.",
+        updatedCount: 0,
+        totalInvoices: invoices.length,
+        latestSeq: finalSequence,
+      };
+    }
+
+    // Step 3: Invoices from 0 to firstMismatchIndex - 1 are 100% UNTOUCHED!
+    // We ONLY update from the first mismatch up to today's latest invoice!
+    const toUpdate = invoices.slice(firstMismatchIndex);
+
+    // Batch update only the affected records in chunks
+    // CRITICAL: invoiceIdTrack is NEVER touched! Only invoiceId is updated.
+    const CHUNK_SIZE = 100;
+    for (let c = 0; c < toUpdate.length; c += CHUNK_SIZE) {
+      const chunk = toUpdate.slice(c, c + CHUNK_SIZE);
+
+      await prisma.$transaction(
+        chunk.flatMap((inv, relIdx) => {
+          const absoluteIndex = firstMismatchIndex + c + relIdx;
+          const newInvoiceId = String(1000 + absoluteIndex + 1);
+
+          return [
+            prisma.invoice.update({
+              where: { id: inv.id },
+              data: {
+                invoiceId: newInvoiceId,
+                // Note: invoiceIdTrack is permanently untouched!
+              },
+            }),
+            prisma.kOT.updateMany({
+              where: { invoiceMongoId: inv.id },
+              data: { invoiceId: newInvoiceId },
+            }),
+          ];
+        })
+      );
+    }
+
+    // Step 4: Synchronize branch sequence counter with the latest invoice today
+    await prisma.branch.update({
+      where: { id: branchId },
+      data: { invoiceSequence: finalSequence },
     });
 
     revalidatePath("/management/invoices");
-    return { success: true };
+    revalidatePath("/management/staff");
+    revalidatePath("/pos");
+
+    return { 
+      success: true, 
+      updatedCount: toUpdate.length,
+      firstUpdatedSeq: 1000 + firstMismatchIndex + 1,
+      latestSeq: finalSequence,
+      totalInvoices: invoices.length 
+    };
   } catch (error: any) {
     console.error("Resequence Invoices Error:", error);
     return { success: false, error: "Failed to resequence invoice list." };

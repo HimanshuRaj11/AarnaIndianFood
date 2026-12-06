@@ -52,6 +52,8 @@ model Branch {
   invoices        Invoice[]
   kots            KOT[]
   printers        Printer[]
+  trackedDocuments TrackedDocument[]
+  notifications    DocumentNotification[]
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 }
@@ -62,6 +64,7 @@ model User {
   email            String    @unique
   passwordHash     String
   role             Role      @default(STAFF)
+  avatarUrl        String?
   branchId         String?
   branch           Branch?   @relation(fields: [branchId], references: [id], onDelete: SetNull)
   phone            String?
@@ -73,6 +76,7 @@ model User {
   kotPrinterId     String?
   kotPrinter       Printer?  @relation("UserKotPrinter", fields: [kotPrinterId], references: [id], onDelete: SetNull)
   invoices         Invoice[]
+  trackedDocuments TrackedDocument[]
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 }
@@ -124,6 +128,8 @@ model Product {
   description String?
   category    String
   categories  String[] @default([])
+  imageUrl    String?
+  images      String[] @default([])
   isAvailable Boolean  @default(true)
   branchId    String?
   branch      Branch?  @relation(fields: [branchId], references: [id], onDelete: Cascade)
@@ -199,3 +205,83 @@ model KOTItem {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 }
+
+enum DocumentCategory {
+  STAFF
+  BRANCH
+  COMPANY
+  OTHER
+}
+
+enum DocumentStatus {
+  ACTIVE
+  EXPIRING_SOON
+  EXPIRED
+  RENEWED
+  ARCHIVED
+}
+
+model TrackedDocument {
+  id                     String           @id @default(cuid())
+  title                  String
+  category               DocumentCategory @default(STAFF)
+  documentType           String           // e.g. "DRIVING_LICENSE", "PASSPORT", "VISA", "WORK_PERMIT", "HEALTH_CERTIFICATE", "LEASE_AGREEMENT", "CONTRACT", "INSURANCE", "TRADE_LICENSE", "FOOD_SAFETY", "OTHER"
+  documentNumber         String?
+  userId                 String?
+  user                   User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branchId               String?
+  branch                 Branch?          @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  issueDate              DateTime?
+  expiryDate             DateTime
+  alertEmails            String[]         @default([]) // recipient emails for alerts
+  fileUrl                String?          // document attachment / scanned copy URL
+  notes                  String?
+  actionTaken            Boolean          @default(false)
+  actionNotes            String?
+  status                 DocumentStatus   @default(ACTIVE)
+  lastNotificationSentAt DateTime?
+  lastEmailSentAt        DateTime?
+  notificationCount      Int              @default(0)
+  createdById            String?
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+  notifications          DocumentNotification[]
+
+  @@index([expiryDate])
+  @@index([branchId])
+  @@index([userId])
+  @@index([status])
+}
+
+model DocumentNotification {
+  id            String           @id @default(cuid())
+  documentId    String?
+  document      TrackedDocument? @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  branchId      String?
+  branch        Branch?          @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  title         String
+  message       String
+  severity      String           @default("WARNING") // "INFO", "WARNING", "CRITICAL", "EXPIRED"
+  daysRemaining Int
+  isRead        Boolean          @default(false)
+  readBy        String[]         @default([])
+  createdAt     DateTime         @default(now())
+
+  @@index([branchId])
+  @@index([documentId])
+  @@index([createdAt])
+}
+
+model EmailNotificationLog {
+  id             String   @id @default(cuid())
+  documentId     String?
+  recipientEmail String
+  subject        String
+  status         String   // "SENT" | "FAILED"
+  errorMessage   String?
+  sentAt         DateTime @default(now())
+
+  @@index([documentId])
+  @@index([sentAt])
+}
+

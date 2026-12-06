@@ -21,16 +21,20 @@ import {
   ChevronRight,
   User,
   FileText,
-  Printer
+  Printer,
+  ShieldAlert,
 } from "lucide-react";
+import Image from "next/image";
 import { useState } from "react";
+import NotificationBell from "@/components/NotificationBell";
 
 interface DashboardNavProps {
   role: "ADMIN" | "MANAGER" | "STAFF" | "OWNER";
   userName: string;
+  userAvatar?: string | null;
 }
 
-export default function DashboardNav({ role, userName }: DashboardNavProps) {
+export default function DashboardNav({ role, userName, userAvatar }: DashboardNavProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
@@ -48,13 +52,14 @@ export default function DashboardNav({ role, userName }: DashboardNavProps) {
     { name: "POS Billing", href: "/pos", icon: Utensils },
     { name: "Overview", href: "/overview", icon: LayoutDashboard },
     { name: "Invoices & Billing", href: "/management/invoices", icon: Receipt },
+    { name: "Document Alerts", href: "/management/document-alerts", icon: ShieldAlert },
     { name: "My Profile", href: "/profile", icon: User },
     { name: "Data Summary", href: "/management/data-summary", icon: BarChart2 },
   ];
 
   if (role === "ADMIN" || role === "MANAGER" || role === "OWNER") {
     navItems.push(
-      { name: "Documents", href: "/management/document", icon: FileText },
+      { name: "Document Generator", href: "/management/document", icon: FileText },
       { name: "Staff Directory", href: "/management/staff", icon: Users }
     );
   }
@@ -82,8 +87,15 @@ export default function DashboardNav({ role, userName }: DashboardNavProps) {
         {/* Brand Logo & Collapse Toggle */}
         <div className="flex items-center justify-between border-b border-zinc-900 pb-5">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-amber-500 to-orange-600 flex items-center justify-center font-black text-white text-sm shadow-md shadow-orange-500/10 shrink-0">
-              A
+            <div className="w-10 h-10 rounded-xl bg-white border border-amber-400/40 p-1 flex items-center justify-center shadow-md shadow-amber-500/15 shrink-0 overflow-hidden">
+              <Image 
+                src="/aarna.png" 
+                alt="Aarna Logo" 
+                width={40} 
+                height={40} 
+                className="w-full h-full object-contain"
+                priority
+              />
             </div>
             {!isCollapsed && (
               <div className="animate-in fade-in duration-200">
@@ -103,24 +115,36 @@ export default function DashboardNav({ role, userName }: DashboardNavProps) {
         </div>
 
         {/* User Card */}
-        <div className={`p-3 bg-zinc-900/40 border border-zinc-900 rounded-xl flex items-center gap-3 ${
-          isCollapsed ? "justify-center" : ""
+        <div className={`p-2.5 bg-zinc-900/60 border border-zinc-800/80 rounded-xl flex items-center justify-between gap-2 ${
+          isCollapsed ? "flex-col p-2" : ""
         }`}>
-          <div className="p-2 bg-amber-500/10 rounded-lg text-amber-500 shrink-0">
-            <ShieldCheck className="w-4 h-4" />
+          <div className="flex items-center gap-3 min-w-0">
+            {userAvatar ? (
+              <div className="w-8 h-8 rounded-lg overflow-hidden border border-amber-500/40 shrink-0 bg-zinc-950 shadow">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={userAvatar} alt={userName} className="w-full h-full object-cover" />
+              </div>
+            ) : (
+              <div className="p-2 bg-amber-500/10 rounded-lg text-amber-500 shrink-0">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+            )}
+            {!isCollapsed && (
+              <div className="min-w-0 animate-in fade-in duration-200">
+                <p className="text-xs font-bold text-white truncate">{userName}</p>
+                <span className="text-[9px] text-zinc-500 font-semibold tracking-wider uppercase">{role}</span>
+              </div>
+            )}
           </div>
-          {!isCollapsed && (
-            <div className="min-w-0 animate-in fade-in duration-200">
-              <p className="text-xs font-bold text-white truncate">{userName}</p>
-              <span className="text-[9px] text-zinc-500 font-semibold tracking-wider uppercase">{role}</span>
-            </div>
-          )}
+          <div className="shrink-0">
+            <NotificationBell />
+          </div>
         </div>
 
         {/* Navigation List */}
         <nav className="space-y-1.5 pt-2">
           {navItems.map((item) => {
-            const isActive = pathname.startsWith(item.href);
+            const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
             const Icon = item.icon;
             return (
               <Link

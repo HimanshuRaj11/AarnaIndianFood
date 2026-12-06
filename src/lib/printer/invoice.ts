@@ -1,14 +1,103 @@
-import EscPosEncoder from "esc-pos-encoder";
 import moment from "moment";
+import {
+  createEncoder,
+  DEFAULT_PRINT_OPTIONS,
+  resolveColumnCount,
+  type PrintControlOptions,
+} from "@/lib/escpos";
 
-export function generateInvoice(invoice: any, companyFromRedux?: any): Uint8Array {
-  const encoder = new EscPosEncoder();
+export interface PrintableLineItem {
+  name?: string;
+  quantity?: number;
+  rate?: number;
+  price?: number;
+  amount?: number;
+  total?: number;
+  specification?: string;
+  Specification?: string;
+  notes?: string | null;
+  kot_completed?: boolean;
+}
+
+export interface PrintableTaxItem {
+  taxName?: string;
+  percentage?: number;
+  amount?: number;
+}
+
+export interface PrintableDocumentInput {
+  id?: string;
+  invoiceId?: string;
+  invoiceNo?: string;
+  kotNo?: string;
+  BillType?: string;
+  billType?: string;
+  isUpdate?: boolean;
+  createdAt?: string | Date;
+  issueDate?: string | Date;
+  currency?: string;
+  items?: PrintableLineItem[];
+  products?: PrintableLineItem[];
+  branchName?: string;
+  branchAddress?: string;
+  branch?: {
+    name?: string;
+    street?: string;
+    city?: string;
+    phone?: string;
+  } | null;
+  companyName?: string;
+  companyAddress?: string;
+  VATNumber?: string;
+  vatId?: string;
+  tableNo?: string | null;
+  cashier?: string;
+  billedBy?: { name?: string | null } | null;
+  notes?: string | null;
+  kotNotes?: string | null;
+  clientName?: string | null;
+  clientPhone?: string | null;
+  subtotal?: number;
+  subTotal?: number;
+  appliedTaxes?: PrintableTaxItem[];
+  taxAmount?: number;
+  isExempted?: boolean;
+  discountType?: string;
+  discount?: number;
+  discountValue?: number;
+  ProductDiscountValue?: number;
+  total?: number;
+  grandTotal?: number;
+  paymentMode?: string;
+}
+
+export interface PrintableCompanyInput {
+  name?: string;
+  currencySymbol?: string;
+  VATNumber?: string | null;
+  vatId?: string | null;
+  street?: string | null;
+  city?: string | null;
+}
+
+export function generateInvoice(
+  invoice: PrintableDocumentInput,
+  companyFromRedux?: PrintableCompanyInput | null,
+  printOptions?: Partial<PrintControlOptions>
+): Uint8Array {
+  const options: PrintControlOptions = {
+    ...DEFAULT_PRINT_OPTIONS,
+    ...printOptions,
+  };
+
+  const encoder = createEncoder(options);
   encoder.initialize().codepage("cp437"); // Standard thermal codepage
 
-  // Standard 3-inch (80mm) impact/thermal printers perfectly accommodate 40 characters per line.
-  const LINE_WIDTH = 40;
+  // Preserve the exact existing 40-char layout on 80mm printers, and adapt to 32-char on 58mm
+  const resolvedCols = resolveColumnCount(options);
+  const LINE_WIDTH = resolvedCols <= 35 ? resolvedCols : 40;
 
-  // Helper function to manually center text for a 40-character width
+  // Helper function to manually center text for LINE_WIDTH
   const centerText = (text: string) => {
     const cleanText = (text || "").trim().toUpperCase();
     if (cleanText.length >= LINE_WIDTH) return cleanText.substring(0, LINE_WIDTH);
@@ -21,7 +110,7 @@ export function generateInvoice(invoice: any, companyFromRedux?: any): Uint8Arra
     return " " + (text || "").toUpperCase();
   };
 
-  // Helper to build a perfect two-column row (Left text, Right text) fitting exactly 40 chars
+  // Helper to build a perfect two-column row (Left text, Right text) fitting exactly LINE_WIDTH chars
   const formatRow = (left: string, right: string) => {
     const leftStr = " " + (left || "").toUpperCase(); // 1 space left margin
     const rightStr = (right || "").toUpperCase() + " "; // 1 space right margin
@@ -77,7 +166,7 @@ export function generateInvoice(invoice: any, companyFromRedux?: any): Uint8Arra
     encoder.line("-".repeat(LINE_WIDTH));
 
     // Items List
-    items.forEach((item: any) => {
+    items.forEach((item) => {
       // Skip completed items if marked
       if (item.kot_completed) {
         return;
@@ -94,7 +183,7 @@ export function generateInvoice(invoice: any, companyFromRedux?: any): Uint8Arra
 
       // If additional notes exist
       if (item.notes && item.notes !== spec) {
-        encoder.line(leftText(`  ↳ ${item.notes}`));
+        encoder.line(leftText(`  -> ${item.notes}`));
       }
     });
 
@@ -112,10 +201,12 @@ export function generateInvoice(invoice: any, companyFromRedux?: any): Uint8Arra
     encoder.bold(true).line(centerText(`*** END OF KOT #${kotNumber} ***`)).bold(false);
 
     // Feed and cut execution
-    encoder.newline().newline().newline().newline();
-    encoder.cut();
+    encoder.newline(4);
+    if (options.cutMode !== "none") {
+      encoder.cut(options.cutMode);
+    }
 
-    return encoder.encode();
+    return encoder.encode() as Uint8Array;
   }
 
   // =========================================================================
@@ -161,7 +252,7 @@ export function generateInvoice(invoice: any, companyFromRedux?: any): Uint8Arra
   const invoiceNumber = matchDigits ? matchDigits[1] : (rawInvoiceId.replace(/\D/g, "") || rawInvoiceId || "1001");
   encoder.bold(true).line(centerText(`TAX INVOICE: ${invoiceNumber}`));
   encoder.bold(false).line(centerText(`DATE: ${formattedDate}`));
-  
+
   if (invoice?.cashier) {
     encoder.line(centerText(`CASHIER: ${invoice.cashier}`));
   }
@@ -177,7 +268,7 @@ export function generateInvoice(invoice: any, companyFromRedux?: any): Uint8Arra
   encoder.line("-".repeat(LINE_WIDTH));
 
   // Items Table
-  items.forEach((item: any) => {
+  items.forEach((item) => {
     let nameLine = item.name || "";
     const spec = item.Specification || item.specification || item.notes;
     if (spec && !nameLine.toLowerCase().includes(spec.toLowerCase())) {
@@ -204,14 +295,14 @@ export function generateInvoice(invoice: any, companyFromRedux?: any): Uint8Arra
   const subtotal = Number(
     invoice?.subtotal ??
     invoice?.subTotal ??
-    items.reduce((sum: number, it: any) => sum + Number(it.price ?? it.rate ?? 0) * Number(it.quantity || 1), 0)
+    items.reduce((sum: number, it) => sum + Number(it.price ?? it.rate ?? 0) * Number(it.quantity || 1), 0)
   );
 
   encoder.line(formatRow("SUBTOTAL:", `${currency}${subtotal.toFixed(2)}`));
 
   // Applied Taxes or 14% VAT
   if (Array.isArray(invoice?.appliedTaxes) && invoice.appliedTaxes.length > 0) {
-    invoice.appliedTaxes.forEach((tax: any) => {
+    invoice.appliedTaxes.forEach((tax) => {
       encoder.line(
         formatRow(
           `${tax.taxName || "TAX"} (${tax.percentage || 14}%):`,
@@ -231,11 +322,7 @@ export function generateInvoice(invoice: any, companyFromRedux?: any): Uint8Arra
   // Discounts
   const discountVal = Number(invoice?.discount ?? invoice?.discountValue ?? 0);
   if (discountVal > 0) {
-    if (invoice?.discountType === "percentage" || invoice?.discountType === "PERCENT") {
-      encoder.line(formatRow("DISCOUNT:", `-${currency}${discountVal.toFixed(2)}`));
-    } else {
-      encoder.line(formatRow("DISCOUNT:", `-${currency}${discountVal.toFixed(2)}`));
-    }
+    encoder.line(formatRow("DISCOUNT:", `-${currency}${discountVal.toFixed(2)}`));
   }
 
   if (Number(invoice?.ProductDiscountValue) > 0) {
@@ -259,9 +346,16 @@ export function generateInvoice(invoice: any, companyFromRedux?: any): Uint8Arra
   encoder.line(centerText("SAVE OUR NUMBER FOR OFFERS & MENU UPDATES"));
   encoder.bold(true).line(centerText("THANK YOU, FOR YOUR BUSINESS!"));
 
-  // Feed and cut execution
-  encoder.newline().newline().newline().newline();
-  encoder.cut();
+  // Feed, optional cash drawer pulse, and cut execution
+  encoder.newline(4);
 
-  return encoder.encode();
+  if (options.openDrawer) {
+    encoder.pulse(0, 100, 100);
+  }
+
+  if (options.cutMode !== "none") {
+    encoder.cut(options.cutMode);
+  }
+
+  return encoder.encode() as Uint8Array;
 }
