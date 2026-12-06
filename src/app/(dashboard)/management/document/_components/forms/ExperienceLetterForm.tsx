@@ -3,6 +3,7 @@
 import React from "react";
 import { RefreshCw, Download, Award, UserCheck, Calendar, ShieldCheck, FileCheck } from "lucide-react";
 import { ExperienceLetterData } from "../types";
+import CalendarDatePicker from "@/components/CalendarDatePicker";
 
 interface ExperienceLetterFormProps {
   expData: ExperienceLetterData;
@@ -186,11 +187,13 @@ export default function ExperienceLetterForm({
             <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
               Date of Joining (Start Date)
             </label>
-            <input
-              type="date"
+            <CalendarDatePicker
+              accent="orange"
               value={expData.startDate}
-              onChange={(e) => setExpData({ ...expData, startDate: e.target.value })}
-              className="w-full px-4 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-orange-500/50"
+              max={expData.endDate || undefined}
+              onChange={(val) => setExpData({ ...expData, startDate: val })}
+              placeholder="Select start date..."
+              buttonClassName="px-4 py-2"
             />
           </div>
 
@@ -198,11 +201,13 @@ export default function ExperienceLetterForm({
             <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
               Relieving Date (End Date)
             </label>
-            <input
-              type="date"
+            <CalendarDatePicker
+              accent="orange"
               value={expData.endDate}
-              onChange={(e) => setExpData({ ...expData, endDate: e.target.value })}
-              className="w-full px-4 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-orange-500/50"
+              min={expData.startDate || undefined}
+              onChange={(val) => setExpData({ ...expData, endDate: val })}
+              placeholder="Select end date..."
+              buttonClassName="px-4 py-2"
             />
           </div>
 
@@ -210,11 +215,12 @@ export default function ExperienceLetterForm({
             <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
               Certificate Issue Date
             </label>
-            <input
-              type="date"
+            <CalendarDatePicker
+              accent="orange"
               value={expData.letterDate}
-              onChange={(e) => setExpData({ ...expData, letterDate: e.target.value })}
-              className="w-full px-4 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-orange-500/50"
+              onChange={(val) => setExpData({ ...expData, letterDate: val })}
+              placeholder="Select issue date..."
+              buttonClassName="px-4 py-2"
             />
           </div>
         </div>

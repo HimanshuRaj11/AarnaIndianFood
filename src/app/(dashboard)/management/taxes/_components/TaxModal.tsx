@@ -87,7 +87,7 @@ export default function TaxModal({ tax }: TaxModalProps) {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. VAT, GST, CGST"
+                  placeholder="e.g. VAT"
                   value={taxName}
                   onChange={(e) => setTaxName(e.target.value)}
                   className="w-full px-4 py-2.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-white placeholder-zinc-600 text-sm focus:outline-none focus:border-amber-500/50 transition-all"
@@ -111,7 +111,7 @@ export default function TaxModal({ tax }: TaxModalProps) {
                 <label className="text-xs font-semibold text-zinc-300 uppercase block">Tax Code</label>
                 <input
                   type="text"
-                  placeholder="e.g. GST-18"
+                  placeholder="e.g. VAT-14"
                   value={taxCode}
                   onChange={(e) => setTaxCode(e.target.value)}
                   className="w-full px-4 py-2.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-white placeholder-zinc-600 text-sm focus:outline-none focus:border-amber-500/50 transition-all"

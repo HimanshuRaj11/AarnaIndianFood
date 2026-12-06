@@ -47,7 +47,8 @@ export default async function ProfilePage() {
   const invoices = await prisma.invoice.findMany({
     where: {
       billedById: user.id,
-      delete: false
+      delete: false,
+      invoiceStatus: { not: "HELD" }
     },
     orderBy: {
       createdAt: "desc"

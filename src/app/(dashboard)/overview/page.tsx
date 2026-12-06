@@ -63,6 +63,7 @@ export default async function OverviewPage({ searchParams }: PageProps) {
   const invoiceStats = await prisma.invoice.aggregate({
     where: { 
       delete: false,
+      invoiceStatus: { not: "HELD" },
       ...(branchFilter ? { branchId: branchFilter } : {})
     },
     _sum: { total: true },
@@ -90,6 +91,7 @@ export default async function OverviewPage({ searchParams }: PageProps) {
     where: {
       invoice: {
         delete: false,
+        invoiceStatus: { not: "HELD" },
         ...(branchFilter ? { branchId: branchFilter } : {})
       }
     },
@@ -132,6 +134,7 @@ export default async function OverviewPage({ searchParams }: PageProps) {
   const recentDbInvoices = await prisma.invoice.findMany({
     where: { 
       delete: false,
+      invoiceStatus: { not: "HELD" },
       ...(branchFilter ? { branchId: branchFilter } : {})
     },
     orderBy: { createdAt: "desc" },
@@ -191,6 +194,7 @@ export default async function OverviewPage({ searchParams }: PageProps) {
   const sixMonthsInvoices = await prisma.invoice.findMany({
     where: {
       delete: false,
+      invoiceStatus: { not: "HELD" },
       createdAt: { gte: sixMonthsAgo },
       ...(isPrivileged ? {} : { branchId: user.branchId! })
     },

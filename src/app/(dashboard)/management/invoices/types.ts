@@ -29,6 +29,7 @@ export interface Invoice {
   total: number;
   paymentMode: string;
   cashier: string;
+  heldAt?: string | null;
   createdAt: string;
   itemsCount: number;
   items?: InvoiceItem[];

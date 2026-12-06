@@ -287,7 +287,7 @@ export function generateInvoicePDF(
   // Tax Amount / VAT
   if (invoice.taxAmount > 0) {
     doc.setTextColor(...PDF_COLORS.textDark);
-    doc.text("VAT / GST (14%):", totalsBoxX + 5, currentY + 4);
+    doc.text("VAT (14%):", totalsBoxX + 5, currentY + 4);
     doc.text(`${currencySymbol} ${Number(invoice.taxAmount).toFixed(2)}`, 190, currentY + 4, {
       align: "right",
     });

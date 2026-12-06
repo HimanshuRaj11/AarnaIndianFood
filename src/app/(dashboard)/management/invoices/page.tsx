@@ -73,8 +73,10 @@ export default async function InvoicesPage() {
     userBranchName = branch.name;
   }
 
-  // Fetch initial invoices for the determined initialBranchId
-  const whereClause: any = {};
+  // Fetch initial invoices for the determined initialBranchId (exclude unfinalized HELD bills)
+  const whereClause: any = {
+    invoiceStatus: { not: "HELD" },
+  };
   if (!isAdmin) {
     whereClause.delete = false;
   }
@@ -133,6 +135,7 @@ export default async function InvoicesPage() {
     branch: inv.branch || null,
     branchId: inv.branchId,
     cashier: inv.billedBy?.name || "Unknown",
+    heldAt: inv.heldAt ? inv.heldAt.toISOString() : null,
     createdAt: inv.createdAt.toISOString(),
     itemsCount: inv.items.reduce((sum: number, item: any) => sum + item.quantity, 0),
     items: inv.items.map((item: any) => ({

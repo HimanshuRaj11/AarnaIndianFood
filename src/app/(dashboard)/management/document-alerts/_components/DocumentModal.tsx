@@ -23,6 +23,7 @@ import {
 } from "../actions";
 import { uploadFileToCloud } from "@/lib/clientUpload";
 import { DocumentCategory } from "@prisma/client";
+import CalendarDatePicker from "@/components/CalendarDatePicker";
 
 interface BranchOption {
   id: string;
@@ -429,11 +430,12 @@ export default function DocumentModal({
                 <Calendar className="w-4 h-4 text-zinc-400" />
                 Issue Date (Optional)
               </label>
-              <input
-                type="date"
+              <CalendarDatePicker
                 value={issueDate}
-                onChange={(e) => setIssueDate(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-amber-500 transition"
+                onChange={setIssueDate}
+                max={expiryDate || undefined}
+                placeholder="Select issue date..."
+                buttonClassName="p-3 text-sm"
               />
             </div>
 
@@ -442,12 +444,13 @@ export default function DocumentModal({
                 <Calendar className="w-4 h-4 text-amber-500" />
                 Expiration Date <span className="text-red-400">*</span>
               </label>
-              <input
-                type="date"
+              <CalendarDatePicker
                 required
                 value={expiryDate}
-                onChange={(e) => setExpiryDate(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-amber-500 transition"
+                onChange={setExpiryDate}
+                min={issueDate || undefined}
+                placeholder="Select expiration date..."
+                buttonClassName="p-3 text-sm"
               />
             </div>
           </div>

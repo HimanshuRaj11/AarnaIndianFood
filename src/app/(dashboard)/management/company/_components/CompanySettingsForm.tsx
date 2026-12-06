@@ -139,7 +139,7 @@ export default function CompanySettingsForm({ company }: CompanySettingsFormProp
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-zinc-300 uppercase">Tax ID / GST Number</label>
+            <label className="text-xs font-semibold text-zinc-300 uppercase">VAT Registration Number</label>
             <input
               type="text"
               value={gstNumber}

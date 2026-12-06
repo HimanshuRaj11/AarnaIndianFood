@@ -71,6 +71,7 @@ export default async function StaffMemberProfilePage({ params }: PageProps) {
   const dbInvoices = await prisma.invoice.findMany({
     where: {
       billedById: staffUser.id,
+      invoiceStatus: { not: "HELD" },
       ...(isAdmin ? {} : { delete: false }),
     },
     orderBy: { createdAt: "desc" },

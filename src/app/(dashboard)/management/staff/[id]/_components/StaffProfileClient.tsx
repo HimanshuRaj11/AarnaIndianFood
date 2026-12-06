@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import { DetailedStaffMember } from "../../_components/StaffDetailsModal";
 import EditStaffModal from "../../_components/EditStaffModal";
+import CalendarDatePicker from "@/components/CalendarDatePicker";
 import InvoiceDocumentModal from "@/app/(dashboard)/management/invoices/_components/InvoiceDocumentModal";
 import { Invoice, CompanyInfo } from "@/app/(dashboard)/management/invoices/types";
 import { formatNumericInvoiceId } from "@/lib/formatInvoice";
@@ -732,23 +733,25 @@ export default function StaffProfileClient({
 
             {/* From Date */}
             <div>
-              <input
-                type="date"
+              <CalendarDatePicker
                 value={startDate}
-                onChange={(e) => handleStartDateChange(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-zinc-300 focus:outline-none focus:border-amber-500/50"
+                onChange={handleStartDateChange}
+                max={endDate || undefined}
+                placeholder="From date..."
                 title="From Date"
+                buttonClassName="bg-zinc-900"
               />
             </div>
 
             {/* To Date */}
             <div>
-              <input
-                type="date"
+              <CalendarDatePicker
                 value={endDate}
-                onChange={(e) => handleEndDateChange(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-zinc-300 focus:outline-none focus:border-amber-500/50"
+                onChange={handleEndDateChange}
+                min={startDate || undefined}
+                placeholder="To date..."
                 title="To Date"
+                buttonClassName="bg-zinc-900"
               />
             </div>
           </div>

@@ -105,6 +105,29 @@ export function generateInvoice(
     return " ".repeat(spaces) + cleanText;
   };
 
+  const wrapCenteredLines = (text: string): string[] => {
+    const words = (text || "").trim().toUpperCase().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return [];
+    const lines: string[] = [];
+    let current = "";
+    for (const word of words) {
+      if (!current) {
+        current = word;
+      } else if (current.length + 1 + word.length <= LINE_WIDTH) {
+        current += ` ${word}`;
+      } else {
+        lines.push(centerText(current));
+        current = word;
+      }
+    }
+    if (current) {
+      lines.push(centerText(current));
+    }
+    return lines;
+  };
+
+  const trailingFeedLines = options.cutMode === "none" ? 9 : 6;
+
   // Helper to safely format left-aligned text with a 1-space margin to prevent physical margin clipping
   const leftText = (text: string) => {
     return " " + (text || "").toUpperCase();
@@ -200,8 +223,8 @@ export function generateInvoice(
     // End of KOT footer
     encoder.bold(true).line(centerText(`*** END OF KOT #${kotNumber} ***`)).bold(false);
 
-    // Feed and cut execution
-    encoder.newline(4);
+    // Feed past tear bar / cutter blade and cut execution
+    encoder.newline(trailingFeedLines);
     if (options.cutMode !== "none") {
       encoder.cut(options.cutMode);
     }
@@ -343,11 +366,15 @@ export function generateInvoice(
   encoder.line("");
 
   // Receipt Footer
-  encoder.line(centerText("SAVE OUR NUMBER FOR OFFERS & MENU UPDATES"));
-  encoder.bold(true).line(centerText("THANK YOU, FOR YOUR BUSINESS!"));
+  for (const line of wrapCenteredLines("SAVE OUR NUMBER FOR OFFERS & MENU UPDATES")) {
+    encoder.line(line);
+  }
+  for (const line of wrapCenteredLines("THANK YOU, FOR YOUR BUSINESS!")) {
+    encoder.bold(true).line(line).bold(false);
+  }
 
-  // Feed, optional cash drawer pulse, and cut execution
-  encoder.newline(4);
+  // Feed past tear bar / cutter blade, optional cash drawer pulse, and cut execution
+  encoder.newline(trailingFeedLines);
 
   if (options.openDrawer) {
     encoder.pulse(0, 100, 100);

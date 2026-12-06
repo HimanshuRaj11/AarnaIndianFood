@@ -99,9 +99,9 @@ export async function loginUser(prevState: any, formData: FormData) {
       if (taxCount === 0) {
         await prisma.tax.create({
           data: {
-            taxName: "GST",
-            percentage: 5.0,
-            taxCode: "GST-5",
+            taxName: "VAT",
+            percentage: 14.0,
+            taxCode: "VAT-14",
             isActive: true,
           },
         });

@@ -261,7 +261,7 @@ export default function SettingsWorkspace({
             <div>
               <h2 className="text-xl font-bold text-white">Tax Configurations</h2>
               <p className="text-xs text-zinc-400 mt-0.5">
-                Setup VAT, GST, or other sales taxes to be computed during POS checkouts.
+                Setup VAT and sales taxes to be computed during POS checkouts.
               </p>
             </div>
             <TaxModal />

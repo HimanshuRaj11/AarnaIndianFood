@@ -225,7 +225,7 @@ export default async function POSPage() {
       discountType: (parsedNotes.discountType || (inv.discount > 0 ? "FLAT" : "NONE")) as "PERCENT" | "FLAT" | "NONE" | "EXEMPTED",
       discountValue: parsedNotes.discountValue || inv.discount || 0,
       paymentMode: (inv.paymentMode || "CASH") as "CASH" | "CARD" | "UPI" | "NET_BANKING" | "CHEQUE",
-      createdAt: inv.createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      createdAt: (inv.heldAt ?? inv.createdAt).toISOString()
     };
   });
 

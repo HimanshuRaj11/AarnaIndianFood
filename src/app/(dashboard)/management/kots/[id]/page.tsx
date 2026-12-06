@@ -295,7 +295,7 @@ export default async function KOTDetailPage({ params }: PageProps) {
                   </div>
                 )}
                 <div className="flex justify-between text-zinc-400">
-                  <span>GST Tax</span>
+                  <span>VAT Tax</span>
                   <span className="font-mono text-white">{currencySymbol}{invoice.taxAmount.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between items-center pt-2 border-t border-zinc-800 font-extrabold text-sm">

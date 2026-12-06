@@ -3,6 +3,7 @@
 import React from "react";
 import { RefreshCw, Download, Building, DollarSign } from "lucide-react";
 import { OfferLetterData } from "../types";
+import CalendarDatePicker from "@/components/CalendarDatePicker";
 
 interface OfferLetterFormProps {
   offerData: OfferLetterData;
@@ -199,11 +200,12 @@ export default function OfferLetterForm({
             <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
               Date of Joining
             </label>
-            <input
-              type="date"
+            <CalendarDatePicker
+              accent="orange"
               value={offerData.joiningDate}
-              onChange={(e) => setOfferData({ ...offerData, joiningDate: e.target.value })}
-              className="w-full px-4 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-orange-500/50"
+              onChange={(val) => setOfferData({ ...offerData, joiningDate: val })}
+              placeholder="Select joining date..."
+              buttonClassName="px-4 py-2"
             />
           </div>
 
@@ -223,11 +225,12 @@ export default function OfferLetterForm({
             <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
               Acceptance Deadline
             </label>
-            <input
-              type="date"
+            <CalendarDatePicker
+              accent="orange"
               value={offerData.deadlineDate}
-              onChange={(e) => setOfferData({ ...offerData, deadlineDate: e.target.value })}
-              className="w-full px-4 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-orange-500/50"
+              onChange={(val) => setOfferData({ ...offerData, deadlineDate: val })}
+              placeholder="Select deadline date..."
+              buttonClassName="px-4 py-2"
             />
           </div>
         </div>

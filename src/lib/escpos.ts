@@ -20,7 +20,7 @@ export interface BillData {
   tagline: string;
   address: string;
   phone: string;
-  gstin: string;
+  vatNumber: string;
   billNo: string;
   dateTime: string;
   cashier: string;
@@ -155,7 +155,7 @@ export function buildEscPosReceipt(
   if (bill.tagline) encoder.line(bill.tagline);
   if (bill.address) encoder.line(bill.address);
   if (bill.phone) encoder.line(`Tel: ${bill.phone}`);
-  if (bill.gstin) encoder.line(bill.gstin);
+  if (bill.vatNumber) encoder.line(bill.vatNumber);
 
   encoder
     .align("left")
@@ -224,7 +224,8 @@ export function buildEscPosReceipt(
     encoder.line(bill.footerNote);
   }
 
-  encoder.bold(true).line("*** THANK YOU ***").bold(false).newline(3);
+  const trailingFeedLines = options.cutMode === "none" ? 9 : 6;
+  encoder.bold(true).line("*** THANK YOU ***").bold(false).newline(trailingFeedLines);
 
   if (options.openDrawer) {
     encoder.pulse(0, 100, 100);
@@ -248,7 +249,7 @@ export function buildCutTestBytes(
     .initialize()
     .align("center")
     .line(`--- ${cutMode.toUpperCase()} CUT TEST ---`)
-    .newline(3)
+    .newline(6)
     .cut(cutMode)
     .encode() as Uint8Array;
 }
@@ -288,7 +289,7 @@ export function buildTestSlipBytes(
     .rule({ style: "single" })
     .align("center")
     .line("1234567890".repeat(Math.floor(cols / 10)))
-    .newline(3);
+    .newline(options.cutMode === "none" ? 9 : 6);
 
   if (options.cutMode !== "none") {
     encoder.cut(options.cutMode);

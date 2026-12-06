@@ -3,6 +3,7 @@
 import React from "react";
 import { RefreshCw, Download, Landmark, UserCheck, ShieldCheck } from "lucide-react";
 import { BankReferenceData } from "../types";
+import CalendarDatePicker from "@/components/CalendarDatePicker";
 
 interface BankReferenceFormProps {
   bankRefData: BankReferenceData;
@@ -172,11 +173,12 @@ export default function BankReferenceForm({
             <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
               Letter Issue Date
             </label>
-            <input
-              type="date"
+            <CalendarDatePicker
+              accent="orange"
               value={bankRefData.letterDate}
-              onChange={(e) => setBankRefData({ ...bankRefData, letterDate: e.target.value })}
-              className="w-full px-4 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-orange-500/50"
+              onChange={(val) => setBankRefData({ ...bankRefData, letterDate: val })}
+              placeholder="Select issue date..."
+              buttonClassName="px-4 py-2"
             />
           </div>
 

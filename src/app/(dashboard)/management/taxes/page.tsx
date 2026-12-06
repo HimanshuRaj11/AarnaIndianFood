@@ -28,7 +28,7 @@ export default async function TaxesPage() {
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight text-white">Tax Configurations</h1>
           <p className="text-zinc-400 text-sm mt-1">
-            Setup VAT, GST, or other sales taxes to be computed during POS checkouts.
+            Setup VAT and sales taxes to be computed during POS checkouts.
           </p>
         </div>
         <div className="flex items-center gap-3">

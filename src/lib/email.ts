@@ -373,3 +373,61 @@ export async function sendPasswordChangeOtpEmail(
   }
 }
 
+export interface ContactInquiryEmailPayload {
+  toEmail: string;
+  companyName: string;
+  senderName: string;
+  senderEmail: string;
+  subject: string;
+  message: string;
+}
+
+/**
+ * Forward public contact form inquiries to the company email via SMTP
+ */
+export async function sendContactInquiryEmail(
+  payload: ContactInquiryEmailPayload
+): Promise<{ success: boolean; error?: string }> {
+  const transporter = getEmailTransporter();
+  if (!transporter) {
+    return {
+      success: false,
+      error:
+        "Online email delivery is currently unavailable. Please call or email our team directly using the contact details listed on this page.",
+    };
+  }
+
+  const from =
+    process.env.SMTP_FROM || `"${payload.companyName} Website" <no-reply@aarna-food.com>`;
+  const cleanName = payload.senderName.replace(/[<>&"]/g, "");
+  const cleanSubject = (payload.subject || "Website Inquiry").replace(/[\r\n]/g, " ");
+  const cleanMessage = payload.message
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\n/g, "<br />");
+
+  try {
+    await transporter.sendMail({
+      from,
+      to: payload.toEmail.trim(),
+      replyTo: payload.senderEmail.trim(),
+      subject: `[Website Contact] ${cleanSubject} — from ${cleanName}`,
+      html: `
+        <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#18181b;color:#f4f4f5;border-radius:12px;">
+          <h2 style="margin:0 0 12px;color:#f59e0b;">New Contact Inquiry</h2>
+          <p style="margin:0 0 6px;font-size:13px;"><strong>From:</strong> ${cleanName} (${payload.senderEmail})</p>
+          <p style="margin:0 0 14px;font-size:13px;"><strong>Subject:</strong> ${cleanSubject}</p>
+          <div style="padding:14px;background:#09090b;border:1px solid #27272a;border-radius:8px;font-size:13px;line-height:1.6;">
+            ${cleanMessage}
+          </div>
+        </div>
+      `,
+    });
+    return { success: true };
+  } catch (err: unknown) {
+    const errMsg = err instanceof Error ? err.message : "Failed to send message.";
+    return { success: false, error: errMsg };
+  }
+}
+

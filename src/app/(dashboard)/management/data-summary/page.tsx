@@ -19,6 +19,7 @@ export default async function DataSummaryPage() {
   const whereClause: any = {
     invoice: {
       delete: false,
+      invoiceStatus: { not: "HELD" },
     },
   };
 

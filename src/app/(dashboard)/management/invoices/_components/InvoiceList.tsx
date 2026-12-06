@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { Invoice, CompanyInfo } from "../types";
 import InvoiceDocumentModal from "./InvoiceDocumentModal";
+import CalendarDatePicker from "@/components/CalendarDatePicker";
 import { formatNumericInvoiceId } from "@/lib/formatInvoice";
 import {
   DatePreset,
@@ -434,16 +435,14 @@ export default function InvoiceList({
   };
 
   const handleResequence = async () => {
-    if (!branchId || branchId === "ALL") {
-      setError(
-        "Please select a specific branch to re-sequence. Re-sequencing is not supported for 'All Branches'."
-      );
-      return;
-    }
+    const scopeText =
+      branchId === "ALL"
+        ? "each branch independently"
+        : "this branch";
 
     if (
       !confirm(
-        "Re-sequence will check active invoices for gaps, preserve all Track IDs, and renumber consecutive Invoice IDs from the earliest deleted item up to today's latest bill. Proceed?"
+        `Re-sequence will check active invoices across ${scopeText} for gaps, preserve all Track IDs, and renumber consecutive Invoice IDs from the earliest deleted item up to the latest bill. Proceed?`
       )
     ) {
       return;
@@ -455,7 +454,9 @@ export default function InvoiceList({
 
     const res = await resequenceInvoices(branchId);
     if (res.success) {
-      if (res.updatedCount === 0) {
+      if (res.message) {
+        setSuccess(res.message);
+      } else if (res.updatedCount === 0) {
         setSuccess("Invoices are already in consecutive order! No changes were needed.");
       } else {
         setSuccess(
@@ -763,11 +764,12 @@ export default function InvoiceList({
               <Calendar className="w-3 h-3 text-amber-500" />
               <span>From Date</span>
             </label>
-            <input
-              type="date"
+            <CalendarDatePicker
               value={startDate}
-              onChange={(e) => handleStartDateChange(e.target.value)}
-              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-amber-500/50"
+              onChange={handleStartDateChange}
+              max={endDate || undefined}
+              placeholder="From date..."
+              title="From Date"
             />
           </div>
 
@@ -777,11 +779,12 @@ export default function InvoiceList({
               <Calendar className="w-3 h-3 text-amber-500" />
               <span>To Date</span>
             </label>
-            <input
-              type="date"
+            <CalendarDatePicker
               value={endDate}
-              onChange={(e) => handleEndDateChange(e.target.value)}
-              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-amber-500/50"
+              onChange={handleEndDateChange}
+              min={startDate || undefined}
+              placeholder="To date..."
+              title="To Date"
             />
           </div>
 
@@ -899,9 +902,9 @@ export default function InvoiceList({
                 <button
                   type="button"
                   onClick={handleResequence}
-                  disabled={actionLoading || invoices.length === 0 || branchId === "ALL"}
+                  disabled={actionLoading || invoices.length === 0}
                   className="flex items-center gap-2 px-3.5 py-1.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-semibold rounded-xl text-xs shadow-md shadow-orange-500/10 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  title={branchId === "ALL" ? "Select a single branch to re-sequence" : "Consecutively re-sequence invoice numbers"}
+                  title={branchId === "ALL" ? "Consecutively re-sequence invoice numbers for each branch" : "Consecutively re-sequence invoice numbers"}
                 >
                   {actionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Shuffle className="w-3.5 h-3.5" />}
                   <span>Re-sequence Numbers</span>
@@ -1038,13 +1041,26 @@ export default function InvoiceList({
                     </td>
                   )}
                   <td className="px-5 py-4 text-zinc-400 text-xs whitespace-nowrap">
-                    {new Date(inv.createdAt).toLocaleString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                    <div>
+                      {new Date(inv.createdAt).toLocaleString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </div>
+                    {inv.heldAt && (
+                      <div className="text-[10px] text-zinc-500 mt-0.5">
+                        Held:{" "}
+                        {new Date(inv.heldAt).toLocaleString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </div>
+                    )}
                   </td>
                   <td className="px-5 py-4">
                     <div className="font-semibold text-white">{inv.clientName || "Walk-in Guest"}</div>

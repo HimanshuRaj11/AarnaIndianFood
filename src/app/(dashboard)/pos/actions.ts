@@ -54,16 +54,20 @@ export async function submitInvoice(
     const taxAmount = Math.round((subtotal - discount) * taxRate * 100) / 100;
     const total = Math.round((subtotal - discount + taxAmount) * 100) / 100;
 
+    const finalizedAt = new Date();
+
     const invoice = await prisma.$transaction(async (tx) => {
       let inv;
 
       if (existingHeldId) {
-        // Update existing held invoice to finalized "Done" status
+        // Update existing held invoice to finalized "Done" status using today's finalization timestamp
         const existingHeld = await tx.invoice.findUnique({
           where: { id: existingHeldId },
         });
 
         if (existingHeld) {
+          const preservedHeldAt = existingHeld.heldAt ?? existingHeld.createdAt;
+
           await tx.invoiceItem.deleteMany({
             where: { invoiceId: existingHeldId },
           });
@@ -71,12 +75,15 @@ export async function submitInvoice(
           inv = await tx.invoice.update({
             where: { id: existingHeldId },
             data: {
+              billedById: user.userId,
               subtotal,
               discount,
               taxAmount,
               total,
               paymentMode,
               invoiceStatus: "Done",
+              heldAt: preservedHeldAt,
+              createdAt: finalizedAt,
               clientName: clientName || "",
               clientPhone: clientPhone || "",
               notes: tableNo ? `Table: ${tableNo}` : "",
@@ -119,6 +126,8 @@ export async function submitInvoice(
             total,
             paymentMode,
             invoiceStatus: "Done",
+            heldAt: null,
+            createdAt: finalizedAt,
             clientName: clientName || "",
             clientPhone: clientPhone || "",
             notes: tableNo ? `Table: ${tableNo}` : "",
@@ -244,6 +253,7 @@ export async function submitInvoice(
         total: invoice.total,
         paymentMode: invoice.paymentMode,
         createdAt: invoice.createdAt.toISOString(),
+        heldAt: invoice.heldAt ? invoice.heldAt.toISOString() : null,
         branchName: branch.name,
         branchAddress: `${branch.street}, ${branch.city}`,
         branchPhone: branch.phone,
@@ -541,6 +551,8 @@ export async function holdBill(
       });
 
       if (existing) {
+        const preservedHeldAt = existing.heldAt ?? existing.createdAt;
+
         const updated = await prisma.$transaction(async (tx) => {
           await tx.invoiceItem.deleteMany({
             where: { invoiceId: existingHeldDbId },
@@ -556,6 +568,7 @@ export async function holdBill(
               clientName: clientName || "",
               clientPhone: clientPhone || "",
               paymentMode,
+              heldAt: preservedHeldAt,
               notes: notesPayload,
               items: {
                 create: items.map((item) => ({
@@ -578,11 +591,13 @@ export async function holdBill(
           success: true,
           heldId: updated.id,
           invoiceNo: updated.invoiceId,
+          heldAt: (updated.heldAt ?? updated.createdAt).toISOString(),
         };
       }
     }
 
     // New held invoice in DB
+    const now = new Date();
     const updatedBranch = await prisma.branch.update({
       where: { id: branchId },
       data: { invoiceSequence: { increment: 1 } },
@@ -601,6 +616,8 @@ export async function holdBill(
         total,
         paymentMode,
         invoiceStatus: "HELD",
+        heldAt: now,
+        createdAt: now,
         clientName: clientName || "",
         clientPhone: clientPhone || "",
         notes: notesPayload,
@@ -624,6 +641,7 @@ export async function holdBill(
       success: true,
       heldId: heldInvoice.id,
       invoiceNo: heldInvoice.invoiceId,
+      heldAt: (heldInvoice.heldAt ?? heldInvoice.createdAt).toISOString(),
     };
   } catch (error: any) {
     console.error("Hold Bill Error:", error);

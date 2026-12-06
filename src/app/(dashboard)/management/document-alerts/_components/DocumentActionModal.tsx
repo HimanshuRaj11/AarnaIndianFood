@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { X, CheckCircle2, Calendar, Loader2 } from "lucide-react";
 import { TrackedDocumentItem, takeActionOnDocument } from "../actions";
+import CalendarDatePicker from "@/components/CalendarDatePicker";
 
 interface DocumentActionModalProps {
   document: TrackedDocumentItem | null;
@@ -128,12 +129,12 @@ export default function DocumentActionModal({
                 <Calendar className="w-4 h-4 text-amber-500" />
                 New Expiration Date <span className="text-red-400">*</span>
               </label>
-              <input
-                type="date"
+              <CalendarDatePicker
                 required
                 value={newExpiryDate}
-                onChange={(e) => setNewExpiryDate(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-amber-500 transition"
+                onChange={setNewExpiryDate}
+                placeholder="Select new expiration date..."
+                buttonClassName="p-3 text-sm"
               />
             </div>
           )}

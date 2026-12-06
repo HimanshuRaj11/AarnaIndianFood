@@ -26,6 +26,20 @@ interface HeldOrdersSelectionModalProps {
   deleteHeldOrder: (id: string, dbId?: string) => void;
 }
 
+function formatHeldTimestamp(val: string): string {
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) {
+    return val;
+  }
+  return d.toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export default function HeldOrdersSelectionModal({
   showHeldModal,
   setShowHeldModal,
@@ -67,9 +81,9 @@ export default function HeldOrdersSelectionModal({
                 className="p-4 bg-zinc-950/50 hover:bg-zinc-950/90 border border-zinc-850 hover:border-amber-500/50 rounded-xl flex items-center justify-between gap-4 cursor-pointer transition-all group"
               >
                 <div className="space-y-1 text-xs">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-extrabold text-amber-500 group-hover:text-amber-400">{order.id}</span>
-                    <span className="text-[9px] text-zinc-500">at {order.createdAt}</span>
+                    <span className="text-[9px] text-zinc-500">Held: {formatHeldTimestamp(order.createdAt)}</span>
                   </div>
                   <div className="text-zinc-300 font-medium">
                     {order.clientName ? `${order.clientName} (${order.clientPhone || "No Phone"})` : "Walk-in Customer"}

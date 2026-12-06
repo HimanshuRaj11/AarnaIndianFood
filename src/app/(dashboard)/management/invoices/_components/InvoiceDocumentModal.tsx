@@ -596,11 +596,27 @@ export default function InvoiceDocumentModal({
                       {invoice.invoiceStatus || "PAID"}
                     </span>
                   </div>
-                  <div className="text-[11px] text-zinc-600 font-medium">
-                    Issue Date:{" "}
-                    <span className="font-bold text-zinc-900">
-                      {formattedDate} • {formattedTime}
-                    </span>
+                  <div className="text-[11px] text-zinc-600 font-medium text-right">
+                    <div>
+                      Bill Date:{" "}
+                      <span className="font-bold text-zinc-900">
+                        {formattedDate} • {formattedTime}
+                      </span>
+                    </div>
+                    {invoice.heldAt && (
+                      <div className="text-[10px] text-zinc-500">
+                        Hold Date:{" "}
+                        <span className="font-semibold text-zinc-700">
+                          {new Date(invoice.heldAt).toLocaleString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -787,7 +803,7 @@ export default function InvoiceDocumentModal({
 
                     <div className="flex justify-between text-zinc-600">
                       <span>
-                        VAT / GST {invoice.taxAmount > 0 ? "(14%)" : "(0%)"}:
+                        VAT {invoice.taxAmount > 0 ? "(14%)" : "(0%)"}:
                       </span>
                       <span className="font-mono font-semibold text-zinc-900">
                         {invoice.taxAmount > 0

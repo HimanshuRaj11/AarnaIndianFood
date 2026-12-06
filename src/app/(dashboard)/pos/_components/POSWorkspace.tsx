@@ -61,6 +61,19 @@ interface CartItem {
   selectedForKot?: boolean;
 }
 
+function formatHeldTimestamp(val: string): string {
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) {
+    return val;
+  }
+  return d.toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export interface HeldOrder {
   id: string;
   dbId?: string;
@@ -244,12 +257,15 @@ export default function POSWorkspace({
       kot,
     }));
 
-    const heldEntries = heldOrders.map((order) => ({
-      entryType: "HELD" as const,
-      id: order.id,
-      date: new Date(order.createdAt).getTime(),
-      order,
-    }));
+    const heldEntries = heldOrders.map((order) => {
+      const parsedTs = new Date(order.createdAt).getTime();
+      return {
+        entryType: "HELD" as const,
+        id: order.id,
+        date: Number.isNaN(parsedTs) ? 0 : parsedTs,
+        order,
+      };
+    });
 
     return [...kotEntries, ...heldEntries].sort((a, b) => b.date - a.date);
   }, [localActiveKots, heldOrders]);
@@ -914,7 +930,7 @@ export default function POSWorkspace({
               discountType,
               discountValue,
               paymentMode,
-              createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              createdAt: res.heldAt || o.createdAt
             };
           }
           return o;
@@ -954,7 +970,7 @@ export default function POSWorkspace({
         discountType,
         discountValue,
         paymentMode,
-        createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        createdAt: (res.success && res.heldAt) ? res.heldAt : new Date().toISOString()
       };
 
       const updated = [newHold, ...heldOrders];
@@ -1326,7 +1342,7 @@ export default function POSWorkspace({
             quantity: it.quantity,
             total: it.price * it.quantity
           })),
-          createdAt: new Date().toISOString()
+          createdAt: res.invoice.createdAt || new Date().toISOString()
         },
         ...prev
       ].slice(0, 10));
@@ -1611,6 +1627,9 @@ export default function POSWorkspace({
                             <div className="text-[8.5px] text-zinc-500">
                               Table: <span className="text-zinc-300 font-bold">{order.tableNo || "N/A"}</span> • {order.cart.reduce((s, i) => s + i.quantity, 0)} items
                             </div>
+                            <div className="text-[8px] text-zinc-500">
+                              Held: <span className="text-zinc-400">{formatHeldTimestamp(order.createdAt)}</span>
+                            </div>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
                             <button
@@ -1707,6 +1726,9 @@ export default function POSWorkspace({
                         <div className="text-zinc-400 font-bold truncate">{order.clientName || "Walk-in Customer"}</div>
                         <div className="text-[8.5px] text-zinc-500">
                           Table: <span className="text-zinc-300 font-bold">{order.tableNo || "N/A"}</span> • {order.cart.reduce((s, i) => s + i.quantity, 0)} items
+                        </div>
+                        <div className="text-[8px] text-zinc-500">
+                          Held: <span className="text-zinc-400">{formatHeldTimestamp(order.createdAt)}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">

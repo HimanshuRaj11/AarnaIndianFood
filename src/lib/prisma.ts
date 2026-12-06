@@ -30,7 +30,9 @@ if (globalForPrisma.prisma) {
     // @ts-expect-error runtime check for avatarUrl on User model
     !pRecord._runtimeDataModel?.models?.User?.fields?.some((f: { name: string }) => f.name === 'avatarUrl') ||
     // @ts-expect-error runtime check for images on Product model
-    !pRecord._runtimeDataModel?.models?.Product?.fields?.some((f: { name: string }) => f.name === 'images');
+    !pRecord._runtimeDataModel?.models?.Product?.fields?.some((f: { name: string }) => f.name === 'images') ||
+    // @ts-expect-error runtime check for heldAt on Invoice model
+    !pRecord._runtimeDataModel?.models?.Invoice?.fields?.some((f: { name: string }) => f.name === 'heldAt');
   if (isStale) {
     globalForPrisma.prisma = undefined;
   }
