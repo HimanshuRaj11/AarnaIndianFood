@@ -23,6 +23,8 @@ if (globalForPrisma.prisma) {
   const isStale =
     !('printer' in pRecord) ||
     !('trackedDocument' in pRecord) ||
+    !('itemSpecification' in pRecord) ||
+    !('passwordChangeOtp' in pRecord) ||
     // @ts-expect-error runtime check for updated schema fields
     !pRecord._runtimeDataModel?.models?.InvoiceItem?.fields?.some((f: { name: string }) => f.name === 'category') ||
     // @ts-expect-error runtime check for avatarUrl on User model

@@ -7,8 +7,8 @@ import { revalidatePath } from "next/cache";
 export async function createCategory(name: string) {
   try {
     const admin = await getCurrentUser();
-    if (!admin || admin.role !== "ADMIN") {
-      return { success: false, error: "Unauthorized. Only Admin can create categories." };
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
+      return { success: false, error: "Unauthorized. Only Admin or Owner can create categories." };
     }
 
     if (!name.trim()) {
@@ -28,6 +28,7 @@ export async function createCategory(name: string) {
     });
 
     revalidatePath("/management/categories");
+    revalidatePath("/management/settings");
     return { success: true };
   } catch (error: any) {
     console.error("Create Category Error:", error);
@@ -38,8 +39,8 @@ export async function createCategory(name: string) {
 export async function updateCategory(id: string, name: string, isActive: boolean) {
   try {
     const admin = await getCurrentUser();
-    if (!admin || admin.role !== "ADMIN") {
-      return { success: false, error: "Unauthorized. Only Admin can update categories." };
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
+      return { success: false, error: "Unauthorized. Only Admin or Owner can update categories." };
     }
 
     if (!name.trim()) {
@@ -63,6 +64,7 @@ export async function updateCategory(id: string, name: string, isActive: boolean
     });
 
     revalidatePath("/management/categories");
+    revalidatePath("/management/settings");
     return { success: true };
   } catch (error: any) {
     console.error("Update Category Error:", error);
@@ -73,8 +75,8 @@ export async function updateCategory(id: string, name: string, isActive: boolean
 export async function deleteCategory(id: string) {
   try {
     const admin = await getCurrentUser();
-    if (!admin || admin.role !== "ADMIN") {
-      return { success: false, error: "Unauthorized. Only Admin can delete categories." };
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
+      return { success: false, error: "Unauthorized. Only Admin or Owner can delete categories." };
     }
 
     // Check if there are products in this category
@@ -90,6 +92,7 @@ export async function deleteCategory(id: string) {
 
     await prisma.category.delete({ where: { id } });
     revalidatePath("/management/categories");
+    revalidatePath("/management/settings");
     return { success: true };
   } catch (error: any) {
     console.error("Delete Category Error:", error);

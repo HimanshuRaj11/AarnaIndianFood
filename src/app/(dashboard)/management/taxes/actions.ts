@@ -7,8 +7,8 @@ import { revalidatePath } from "next/cache";
 export async function createTax(taxName: string, percentage: number, taxCode?: string) {
   try {
     const admin = await getCurrentUser();
-    if (!admin || admin.role !== "ADMIN") {
-      return { success: false, error: "Unauthorized. Only Admin can manage taxes." };
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
+      return { success: false, error: "Unauthorized. Only Admin or Owner can manage taxes." };
     }
 
     if (!taxName.trim() || percentage === undefined) {
@@ -24,6 +24,7 @@ export async function createTax(taxName: string, percentage: number, taxCode?: s
     });
 
     revalidatePath("/management/taxes");
+    revalidatePath("/management/settings");
     return { success: true };
   } catch (error: any) {
     console.error("Create Tax Error:", error);
@@ -34,8 +35,8 @@ export async function createTax(taxName: string, percentage: number, taxCode?: s
 export async function updateTax(id: string, taxName: string, percentage: number, taxCode: string, isActive: boolean) {
   try {
     const admin = await getCurrentUser();
-    if (!admin || admin.role !== "ADMIN") {
-      return { success: false, error: "Unauthorized. Only Admin can update taxes." };
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
+      return { success: false, error: "Unauthorized. Only Admin or Owner can update taxes." };
     }
 
     if (!taxName.trim() || percentage === undefined) {
@@ -53,6 +54,7 @@ export async function updateTax(id: string, taxName: string, percentage: number,
     });
 
     revalidatePath("/management/taxes");
+    revalidatePath("/management/settings");
     return { success: true };
   } catch (error: any) {
     console.error("Update Tax Error:", error);
@@ -63,12 +65,13 @@ export async function updateTax(id: string, taxName: string, percentage: number,
 export async function deleteTax(id: string) {
   try {
     const admin = await getCurrentUser();
-    if (!admin || admin.role !== "ADMIN") {
-      return { success: false, error: "Unauthorized. Only Admin can delete taxes." };
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
+      return { success: false, error: "Unauthorized. Only Admin or Owner can delete taxes." };
     }
 
     await prisma.tax.delete({ where: { id } });
     revalidatePath("/management/taxes");
+    revalidatePath("/management/settings");
     return { success: true };
   } catch (error: any) {
     console.error("Delete Tax Error:", error);

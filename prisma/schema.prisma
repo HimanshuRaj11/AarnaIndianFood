@@ -75,9 +75,10 @@ model User {
   receiptPrinter   Printer?  @relation("UserReceiptPrinter", fields: [receiptPrinterId], references: [id], onDelete: SetNull)
   kotPrinterId     String?
   kotPrinter       Printer?  @relation("UserKotPrinter", fields: [kotPrinterId], references: [id], onDelete: SetNull)
-  invoices         Invoice[]
-  trackedDocuments TrackedDocument[]
-  createdAt        DateTime  @default(now())
+  invoices           Invoice[]
+  trackedDocuments   TrackedDocument[]
+  passwordChangeOtps PasswordChangeOtp[]
+  createdAt          DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 }
 
@@ -283,5 +284,28 @@ model EmailNotificationLog {
 
   @@index([documentId])
   @@index([sentAt])
+}
+
+model ItemSpecification {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PasswordChangeOtp {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String
+  otpHash   String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 

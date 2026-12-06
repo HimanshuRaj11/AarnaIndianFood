@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { X } from "lucide-react";
+import Link from "next/link";
+import { X, Settings2 } from "lucide-react";
 import { usePOSStore } from "@/lib/store";
 
 interface CartItem {
@@ -12,6 +13,22 @@ interface CartItem {
   isComplement: boolean;
   selectedForKot?: boolean;
 }
+
+const FALLBACK_SPECIFICATIONS = [
+  "Spicy",
+  "Extra spicy",
+  "Super spicy",
+  "Medium spicy",
+  "Little spicy",
+  "Mild",
+  "Gravy",
+  "Dry",
+  "Semi Gravy",
+  "Extra Roasted",
+  "no pepper",
+  "less oil",
+  "takeaway",
+];
 
 interface EditProductDetailsModalProps {
   editingCartItem: CartItem | null;
@@ -27,6 +44,8 @@ interface EditProductDetailsModalProps {
   editSpecification: string;
   setEditSpecification: (val: string) => void;
   saveEditedItem: () => void;
+  specifications?: string[];
+  role?: "ADMIN" | "MANAGER" | "STAFF" | "OWNER";
 }
 
 export default function EditProductDetailsModal({
@@ -42,12 +61,21 @@ export default function EditProductDetailsModal({
   setEditIsComplement,
   editSpecification,
   setEditSpecification,
-  saveEditedItem
+  saveEditedItem,
+  specifications = [],
+  role = "STAFF",
 }: EditProductDetailsModalProps) {
   const company = usePOSStore((state) => state.company);
   const currencySymbol = company?.currencySymbol || "$";
 
   if (!editingCartItem) return null;
+
+  const isAdminOrOwner = role === "ADMIN" || role === "OWNER";
+  const baseSpecs = specifications.length > 0 ? specifications : FALLBACK_SPECIFICATIONS;
+  const specOptions =
+    editSpecification && !baseSpecs.includes(editSpecification)
+      ? [editSpecification, ...baseSpecs]
+      : baseSpecs;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
@@ -127,30 +155,35 @@ export default function EditProductDetailsModal({
             </label>
           </div>
 
-          {/* Specification Dropdown */}
+          {/* Specification Dropdown (Admin & Owner controlled) */}
           <div className="space-y-1.5">
-            <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">Specification</label>
+            <div className="flex items-center justify-between">
+              <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">
+                Specification
+              </label>
+              {isAdminOrOwner ? (
+                <Link
+                  href="/management/settings?tab=specifications"
+                  onClick={() => setEditingCartItem(null)}
+                  className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-400 hover:text-amber-300 transition-colors"
+                  title="Manage POS specification options in Settings"
+                >
+                  <Settings2 className="w-3 h-3" />
+                  <span>Manage Options</span>
+                </Link>
+              ) : (
+                <span className="text-[9px] text-zinc-500 italic">
+                  Controlled by Admin / Owner
+                </span>
+              )}
+            </div>
             <select
               value={editSpecification}
               onChange={(e) => setEditSpecification(e.target.value)}
               className="w-full px-3.5 py-2.5 bg-zinc-950 border border-zinc-850 rounded-lg text-white text-xs focus:outline-none focus:border-amber-500/50 transition-all cursor-pointer"
             >
               <option value="">Select Specification</option>
-              {[
-                "Spicy",
-                "Extra spicy",
-                "Super spicy",
-                "Medium spicy",
-                "Little spicy",
-                "Mild",
-                "Gravy",
-                "Dry",
-                "Semi Gravy",
-                "Extra Roasted",
-                "no pepper",
-                "less oil",
-                "takeaway"
-              ].map((spec) => (
+              {specOptions.map((spec) => (
                 <option key={spec} value={spec} className="bg-zinc-950 text-white">
                   {spec}
                 </option>

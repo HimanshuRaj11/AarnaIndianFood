@@ -7,8 +7,8 @@ import { revalidatePath } from "next/cache";
 export async function createBranch(formData: FormData) {
   try {
     const admin = await getCurrentUser();
-    if (!admin || admin.role !== "ADMIN") {
-      return { success: false, error: "Unauthorized. Only Admin can create branches." };
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
+      return { success: false, error: "Unauthorized. Only Admin or Owner can create branches." };
     }
 
     const name = formData.get("name") as string;
@@ -45,6 +45,7 @@ export async function createBranch(formData: FormData) {
     });
 
     revalidatePath("/management/branches");
+    revalidatePath("/management/settings");
     return { success: true };
   } catch (error: any) {
     console.error("Create Branch Error:", error);
@@ -55,8 +56,8 @@ export async function createBranch(formData: FormData) {
 export async function updateBranch(id: string, formData: FormData) {
   try {
     const admin = await getCurrentUser();
-    if (!admin || admin.role !== "ADMIN") {
-      return { success: false, error: "Unauthorized. Only Admin can update branches." };
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
+      return { success: false, error: "Unauthorized. Only Admin or Owner can update branches." };
     }
 
     const name = formData.get("name") as string;
@@ -93,6 +94,7 @@ export async function updateBranch(id: string, formData: FormData) {
     });
 
     revalidatePath("/management/branches");
+    revalidatePath("/management/settings");
     return { success: true };
   } catch (error: any) {
     console.error("Update Branch Error:", error);
@@ -103,8 +105,8 @@ export async function updateBranch(id: string, formData: FormData) {
 export async function deleteBranch(id: string) {
   try {
     const admin = await getCurrentUser();
-    if (!admin || admin.role !== "ADMIN") {
-      return { success: false, error: "Unauthorized. Only Admin can delete branches." };
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
+      return { success: false, error: "Unauthorized. Only Admin or Owner can delete branches." };
     }
 
     // Check if there are users in this branch
@@ -115,6 +117,7 @@ export async function deleteBranch(id: string) {
 
     await prisma.branch.delete({ where: { id } });
     revalidatePath("/management/branches");
+    revalidatePath("/management/settings");
     return { success: true };
   } catch (error: any) {
     console.error("Delete Branch Error:", error);

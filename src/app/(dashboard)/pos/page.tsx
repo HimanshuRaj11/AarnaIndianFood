@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import POSWorkspace from "./_components/POSWorkspace";
 import { redirect } from "next/navigation";
+import { getItemSpecifications } from "@/app/(dashboard)/management/settings/specActions";
 
 export default async function POSPage() {
   const user = await getCurrentUser();
@@ -88,14 +89,18 @@ export default async function POSPage() {
     branchName: p.branchId ? branches.find((b) => b.id === p.branchId)?.name || "Unknown Branch" : "All Branches (Global)",
   }));
 
-  // Fetch active categories from DB dynamically instead of using hardcoded ones
-  const dbCategories = await prisma.category.findMany({
-    where: { isActive: true },
-    orderBy: { name: "asc" }
-  });
-  
-  // Extract categories dynamically
+  // Fetch active categories and item specifications dynamically from DB
+  const [dbCategories, dbSpecifications] = await Promise.all([
+    prisma.category.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+    }),
+    getItemSpecifications(true),
+  ]);
+
+  // Extract categories & specification names dynamically
   const categories = dbCategories.map((c) => c.name);
+  const specifications = dbSpecifications.map((s) => s.name);
 
   const userBranch = branches.find((b) => b.id === user.branchId);
   const branchName = userBranch ? userBranch.name : "Aarna Indian Foods";
@@ -267,6 +272,7 @@ export default async function POSPage() {
     <POSWorkspace
       products={products}
       categories={categories}
+      specifications={specifications}
       branches={branches}
       initialBranchId={user.branchId || ""}
       branchName={branchName}

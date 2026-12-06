@@ -57,6 +57,7 @@ export async function createPrinter(formData: FormData) {
     });
 
     revalidatePath("/management/printers");
+    revalidatePath("/management/settings");
     revalidatePath("/pos");
     revalidatePath("/profile");
     return { success: true };
@@ -112,6 +113,7 @@ export async function updatePrinter(id: string, formData: FormData) {
     });
 
     revalidatePath("/management/printers");
+    revalidatePath("/management/settings");
     revalidatePath("/pos");
     revalidatePath("/profile");
     return { success: true };
@@ -133,6 +135,7 @@ export async function deletePrinter(id: string) {
     });
 
     revalidatePath("/management/printers");
+    revalidatePath("/management/settings");
     revalidatePath("/pos");
     revalidatePath("/profile");
     return { success: true };

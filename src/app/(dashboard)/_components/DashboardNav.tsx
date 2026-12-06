@@ -11,18 +11,15 @@ import {
   ShieldCheck,
   Receipt,
   ChefHat,
-  Building2,
   BookOpen,
-  Tags,
-  Percent,
   Briefcase,
   BarChart2,
   ChevronLeft,
   ChevronRight,
   User,
   FileText,
-  Printer,
-  ShieldAlert,
+  Settings,
+  Bell,
 } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
@@ -52,7 +49,7 @@ export default function DashboardNav({ role, userName, userAvatar }: DashboardNa
     { name: "POS Billing", href: "/pos", icon: Utensils },
     { name: "Overview", href: "/overview", icon: LayoutDashboard },
     { name: "Invoices & Billing", href: "/management/invoices", icon: Receipt },
-    { name: "Document Alerts", href: "/management/document-alerts", icon: ShieldAlert },
+    { name: "Notifications", href: "/notifications", icon: Bell },
     { name: "My Profile", href: "/profile", icon: User },
     { name: "Data Summary", href: "/management/data-summary", icon: BarChart2 },
   ];
@@ -67,14 +64,25 @@ export default function DashboardNav({ role, userName, userAvatar }: DashboardNa
   if (role === "ADMIN" || role === "OWNER") {
     navItems.push(
       { name: "KOT History Logs", href: "/management/kots", icon: ChefHat },
-      { name: "Branch Mappings", href: "/management/branches", icon: Building2 },
-      { name: "Printer Stations", href: "/management/printers", icon: Printer },
       { name: "Menu Catalog", href: "/management/products", icon: BookOpen },
-      { name: "Menu Categories", href: "/management/categories", icon: Tags },
-      { name: "Tax Configurations", href: "/management/taxes", icon: Percent },
       { name: "Company Profile", href: "/management/company", icon: Briefcase }
     );
   }
+
+  navItems.push({
+    name: "Settings",
+    href: "/management/settings",
+    icon: Settings,
+  });
+
+  const SETTINGS_SUB_PATHS = [
+    "/management/settings",
+    "/management/taxes",
+    "/management/categories",
+    "/management/printers",
+    "/management/branches",
+    "/management/document-alerts",
+  ];
 
   return (
     <aside className={`bg-zinc-950 border-r border-zinc-900 flex flex-col justify-between h-screen sticky top-0 shrink-0 transition-all duration-300 ${
@@ -144,7 +152,12 @@ export default function DashboardNav({ role, userName, userAvatar }: DashboardNa
         {/* Navigation List */}
         <nav className="space-y-1.5 pt-2">
           {navItems.map((item) => {
-            const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const isActive =
+              item.href === "/management/settings"
+                ? SETTINGS_SUB_PATHS.some(
+                    (p) => pathname === p || pathname.startsWith(`${p}/`)
+                  )
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
             const Icon = item.icon;
             return (
               <Link

@@ -312,6 +312,7 @@ export async function createTrackedDocument(data: CreateDocumentInput) {
     });
 
     revalidatePath("/management/document-alerts");
+    revalidatePath("/management/settings");
     revalidatePath("/management/staff");
 
     return { success: true, document: newDoc };
@@ -382,6 +383,7 @@ export async function updateTrackedDocument(data: UpdateDocumentInput) {
     }
 
     revalidatePath("/management/document-alerts");
+    revalidatePath("/management/settings");
     revalidatePath("/management/staff");
 
     return { success: true, document: updated };
@@ -412,6 +414,7 @@ export async function deleteTrackedDocument(id: string) {
     }
 
     revalidatePath("/management/document-alerts");
+    revalidatePath("/management/settings");
     revalidatePath("/management/staff");
 
     return { success: true };
@@ -459,6 +462,7 @@ export async function takeActionOnDocument(
     }
 
     revalidatePath("/management/document-alerts");
+    revalidatePath("/management/settings");
     revalidatePath("/management/staff");
 
     return { success: true };

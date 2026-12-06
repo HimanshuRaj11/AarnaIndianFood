@@ -391,7 +391,7 @@ export default function StaffProfileClient({
 
           {/* Expiration & Document Tracking Shortcut */}
           <Link
-            href="/management/document-alerts"
+            href="/management/settings?tab=document-alerts"
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 hover:text-amber-300 font-bold rounded-xl text-xs border border-amber-500/30 transition-all cursor-pointer"
             title="Track staff licenses, visas, passports, or permits"
           >

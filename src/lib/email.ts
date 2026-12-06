@@ -167,7 +167,7 @@ function buildExpiryEmailHtml(payload: DocumentExpiryEmailPayload): string {
         <p style="font-size: 13px; color: #a1a1aa; margin-bottom: 12px;">
           Log into the management dashboard to record renewal or update document status:
         </p>
-        <a href="${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/management/document" class="action-button">
+        <a href="${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/management/settings?tab=document-alerts" class="action-button">
           Open Document Management
         </a>
       </div>
@@ -263,9 +263,9 @@ export async function sendDocumentExpiryEmail(
       });
 
       sentCount++;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(`[EmailService] Failed to send email to ${recipient}:`, err);
-      const errMsg = err?.message || "Unknown error";
+      const errMsg = err instanceof Error ? err.message : "Unknown error";
       errors.push(`${recipient}: ${errMsg}`);
 
       await prisma.emailNotificationLog.create({
@@ -285,5 +285,91 @@ export async function sendDocumentExpiryEmail(
     sentCount,
     errors,
   };
+}
+
+export interface PasswordChangeOtpEmailPayload {
+  toEmail: string;
+  userName: string;
+  otpCode: string;
+  expiresMinutes: number;
+}
+
+/**
+ * Send a 6-digit email OTP verification code for password changes
+ */
+export async function sendPasswordChangeOtpEmail(
+  payload: PasswordChangeOtpEmailPayload
+): Promise<{ success: boolean; error?: string }> {
+  const transporter = getEmailTransporter();
+  if (!transporter) {
+    return {
+      success: false,
+      error:
+        "Email service (SMTP) is not configured. Please ask an administrator to configure SMTP_HOST, SMTP_USER, and SMTP_PASS in .env.",
+    };
+  }
+
+  const from =
+    process.env.SMTP_FROM || '"Aarna Indian Food Security" <no-reply@aarna-food.com>';
+  const subject = `Password Change Verification Code: ${payload.otpCode}`;
+
+  const safeName = payload.userName.replace(/[<>&"]/g, "");
+  const html = `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      </head>
+      <body style="margin:0;padding:24px;background-color:#09090b;font-family:Arial,Helvetica,sans-serif;color:#f4f4f5;">
+        <div style="max-width:520px;margin:0 auto;background-color:#18181b;border:1px solid #27272a;border-radius:16px;overflow:hidden;">
+          <div style="padding:20px 24px;border-bottom:1px solid #27272a;background-color:#111113;">
+            <p style="margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#f59e0b;font-weight:700;">
+              Aarna Indian Food &bull; Account Security
+            </p>
+            <h1 style="margin:6px 0 0;font-size:20px;font-weight:800;color:#ffffff;">
+              Password Change Verification
+            </h1>
+          </div>
+          <div style="padding:24px;">
+            <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#d4d4d8;">
+              Hello <strong>${safeName || "Team Member"}</strong>,
+            </p>
+            <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#a1a1aa;">
+              Use the verification code below to confirm your password change request on your profile:
+            </p>
+            <div style="margin:0 0 20px;padding:18px;background-color:#09090b;border:1px solid #3f3f46;border-radius:12px;text-align:center;">
+              <span style="font-family:'Courier New',monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#f59e0b;">
+                ${payload.otpCode}
+              </span>
+            </div>
+            <p style="margin:0 0 8px;font-size:12px;color:#a1a1aa;">
+              This code expires in <strong>${payload.expiresMinutes} minutes</strong> and can only be used once.
+            </p>
+            <p style="margin:0;font-size:12px;color:#71717a;">
+              If you did not request a password change, you can safely ignore this email and keep your current password.
+            </p>
+          </div>
+        </div>
+      </body>
+    </html>
+  `;
+
+  try {
+    await transporter.sendMail({
+      from,
+      to: payload.toEmail.trim(),
+      subject,
+      html,
+    });
+    return { success: true };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to send verification email.";
+    console.error("[EmailService] Failed to send password OTP:", message);
+    return {
+      success: false,
+      error: `Failed to send OTP email: ${message}`,
+    };
+  }
 }
 

@@ -9,7 +9,9 @@ export function middleware(request: NextRequest) {
   const isDashboardRoute =
     pathname.startsWith("/overview") ||
     pathname.startsWith("/pos") ||
-    pathname.startsWith("/management");
+    pathname.startsWith("/management") ||
+    pathname.startsWith("/notifications") ||
+    pathname.startsWith("/profile");
 
   if (isDashboardRoute) {
     if (!token) {
@@ -32,5 +34,7 @@ export const config = {
     "/overview/:path*",
     "/pos/:path*",
     "/management/:path*",
+    "/notifications/:path*",
+    "/profile/:path*",
   ],
 };

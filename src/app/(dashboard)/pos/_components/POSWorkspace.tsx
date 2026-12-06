@@ -115,6 +115,7 @@ interface ActiveKotItem {
 interface POSWorkspaceProps {
   products: ProductItem[];
   categories: string[];
+  specifications?: string[];
   branches: BranchItem[];
   initialBranchId: string;
   branchName: string;
@@ -187,6 +188,7 @@ interface EditingSession {
 export default function POSWorkspace({ 
   products, 
   categories, 
+  specifications = [],
   branches, 
   initialBranchId,
   branchName, 
@@ -1753,6 +1755,8 @@ export default function POSWorkspace({
         editSpecification={editSpecification}
         setEditSpecification={setEditSpecification}
         saveEditedItem={saveEditedItem}
+        specifications={specifications}
+        role={role}
       />
 
       {/* Print KOT Selection Modal */}

@@ -3,9 +3,10 @@ import Link from "next/link";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { User, Mail, ShieldAlert, Award, Calendar, Landmark, MapPin, Receipt, ArrowRight, ReceiptCent } from "lucide-react";
+import { User, Mail, Award, Calendar, Landmark, MapPin, Receipt, ArrowRight } from "lucide-react";
 import UserPrinterPreferences from "./_components/UserPrinterPreferences";
 import UserProfileAvatar from "./_components/UserProfileAvatar";
+import ProfileEditPanels from "./_components/ProfileEditPanels";
 
 export const revalidate = 0; // Fresh details each load
 
@@ -186,6 +187,13 @@ export default async function ProfilePage() {
               <span className="text-[10px] text-zinc-550 block mt-1">Value per transaction</span>
             </div>
           </div>
+
+          {/* Personal Details Edit & OTP Password Security */}
+          <ProfileEditPanels
+            initialName={user.name}
+            initialPhone={user.phone}
+            email={user.email}
+          />
 
           {/* User Station & Hardware Preferences */}
           <UserPrinterPreferences
