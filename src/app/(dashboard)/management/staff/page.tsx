@@ -46,7 +46,10 @@ export default async function StaffPage() {
     department: u.department || "",
     designation: u.designation || "",
     branchId: u.branchId || "",
-    branchName: u.branch?.name || "Global / Unassigned",
+    branchName:
+      u.role === "ADMIN" || u.role === "OWNER"
+        ? "All Branches"
+        : u.branch?.name || "Global / Unassigned",
     receiptPrinterName: u.receiptPrinter?.name || "Not Configured",
     kotPrinterName: u.kotPrinter?.name || "Not Configured",
     createdAt: u.createdAt.toISOString(),

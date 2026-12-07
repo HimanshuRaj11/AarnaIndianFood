@@ -5,7 +5,7 @@ import RefreshButton from "@/app/(dashboard)/_components/RefreshButton";
 
 export default async function CompanyPage() {
   const admin = await getCurrentUser();
-  if (!admin || admin.role !== "ADMIN") {
+  if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
     return (
       <div className="p-8 max-w-4xl mx-auto mt-12 bg-zinc-900 border border-zinc-800 rounded-2xl">
         <h2 className="text-2xl font-bold text-red-500 mb-2">Access Denied</h2>

@@ -165,7 +165,15 @@ export default function RegisterStaffModal({ branches }: RegisterStaffModalProps
                   <label className="text-xs font-semibold text-zinc-300 uppercase block">System Role</label>
                   <select
                     value={role}
-                    onChange={(e) => setRole(e.target.value as any)}
+                    onChange={(e) => {
+                      const nextRole = e.target.value as "ADMIN" | "MANAGER" | "STAFF" | "OWNER";
+                      setRole(nextRole);
+                      if (nextRole === "ADMIN" || nextRole === "OWNER") {
+                        setBranchId("");
+                      } else if (!branchId) {
+                        setBranchId(branches[0]?.id || "");
+                      }
+                    }}
                     className="w-full px-3.5 py-2.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:border-amber-500/50 transition-all"
                   >
                     <option value="STAFF">Staff (POS)</option>
@@ -182,6 +190,9 @@ export default function RegisterStaffModal({ branches }: RegisterStaffModalProps
                     onChange={(e) => setBranchId(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:border-amber-500/50 transition-all"
                   >
+                    {(role === "ADMIN" || role === "OWNER") && (
+                      <option value="">All Branches (Global Control)</option>
+                    )}
                     {branches.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.name}

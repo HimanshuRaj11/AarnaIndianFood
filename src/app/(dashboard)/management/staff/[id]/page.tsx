@@ -112,7 +112,10 @@ export default async function StaffMemberProfilePage({ params }: PageProps) {
     department: staffUser.department || "",
     designation: staffUser.designation || "",
     branchId: staffUser.branchId || "",
-    branchName: staffUser.branch?.name || "Global / Unassigned",
+    branchName:
+      staffUser.role === "ADMIN" || staffUser.role === "OWNER"
+        ? "All Branches"
+        : staffUser.branch?.name || "Global / Unassigned",
     receiptPrinterName: staffUser.receiptPrinter?.name || "Not Configured",
     kotPrinterName: staffUser.kotPrinter?.name || "Not Configured",
     createdAt: staffUser.createdAt.toISOString(),

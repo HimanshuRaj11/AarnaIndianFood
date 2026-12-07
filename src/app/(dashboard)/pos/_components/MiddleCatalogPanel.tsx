@@ -176,8 +176,8 @@ export default function MiddleCatalogPanel({
                   ))}
                 </div>
 
-                {/* Admin Branch Name */}
-                {role === "ADMIN" && (
+                {/* Admin / Owner Branch Name */}
+                {(role === "ADMIN" || role === "OWNER") && (
                   <div className="mt-1">
                     <span className="text-[7.5px] font-extrabold text-amber-500/75 bg-amber-500/5 border border-amber-500/10 px-2 py-0.5 rounded-full inline-block uppercase tracking-wider truncate max-w-full">
                       {product.branchName || "Global"}

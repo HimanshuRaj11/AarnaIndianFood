@@ -8,8 +8,8 @@ import { deleteFileFromStorage } from "@/lib/storage";
 export async function createProduct(formData: FormData) {
   try {
     const admin = await getCurrentUser();
-    if (!admin || admin.role !== "ADMIN") {
-      return { success: false, error: "Unauthorized. Only Admin can create products." };
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
+      return { success: false, error: "Unauthorized. Only Admin or Owner can create products." };
     }
 
     const name = formData.get("name") as string;
@@ -90,8 +90,8 @@ export async function createProduct(formData: FormData) {
 export async function updateProduct(id: string, formData: FormData) {
   try {
     const admin = await getCurrentUser();
-    if (!admin || admin.role !== "ADMIN") {
-      return { success: false, error: "Unauthorized. Only Admin can update products." };
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
+      return { success: false, error: "Unauthorized. Only Admin or Owner can update products." };
     }
 
     const name = formData.get("name") as string;
@@ -199,8 +199,8 @@ export async function updateProduct(id: string, formData: FormData) {
 export async function deleteProduct(id: string) {
   try {
     const admin = await getCurrentUser();
-    if (!admin || admin.role !== "ADMIN") {
-      return { success: false, error: "Unauthorized. Only Admin can delete products." };
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
+      return { success: false, error: "Unauthorized. Only Admin or Owner can delete products." };
     }
 
     const existingProduct = await prisma.product.findUnique({

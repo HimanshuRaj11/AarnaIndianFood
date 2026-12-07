@@ -55,8 +55,12 @@ export default function EditStaffModal({
       setName(staff.name || "");
       setEmail(staff.email || "");
       setPhone(staff.phone || "");
-      setRole((staff.role as any) || "STAFF");
-      setBranchId(staff.branchId || branches[0]?.id || "");
+      setRole((staff.role as "ADMIN" | "MANAGER" | "STAFF" | "OWNER") || "STAFF");
+      setBranchId(
+        staff.role === "ADMIN" || staff.role === "OWNER"
+          ? staff.branchId || ""
+          : staff.branchId || branches[0]?.id || ""
+      );
       setDepartment(staff.department || "");
       setDesignation(staff.designation || "");
       setIsActive(staff.isActive !== undefined ? staff.isActive : true);
@@ -203,6 +207,9 @@ export default function EditStaffModal({
                 onChange={(e) => setBranchId(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-amber-500/50"
               >
+                {(role === "ADMIN" || role === "OWNER") && (
+                  <option value="">All Branches (Global Control)</option>
+                )}
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
@@ -249,7 +256,15 @@ export default function EditStaffModal({
               </label>
               <select
                 value={role}
-                onChange={(e) => setRole(e.target.value as any)}
+                onChange={(e) => {
+                  const nextRole = e.target.value as "ADMIN" | "MANAGER" | "STAFF" | "OWNER";
+                  setRole(nextRole);
+                  if (nextRole === "ADMIN" || nextRole === "OWNER") {
+                    setBranchId("");
+                  } else if (!branchId) {
+                    setBranchId(branches[0]?.id || "");
+                  }
+                }}
                 className="w-full px-3.5 py-2.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-amber-500/50"
               >
                 <option value="STAFF">Staff (Cashier / POS)</option>

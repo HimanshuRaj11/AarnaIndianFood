@@ -182,8 +182,8 @@ export default function TopHeader({
           </button>
         </div>
 
-        {/* Branch Switcher (Admin) or Active Branch display */}
-        {role === "ADMIN" ? (
+        {/* Branch Switcher (Admin/Owner) or Active Branch display */}
+        {role === "ADMIN" || role === "OWNER" ? (
           <div className="flex items-center gap-2 bg-zinc-950 border border-zinc-850 rounded-xl px-3 py-1.5 shadow-inner">
             <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider">
               Outlet:

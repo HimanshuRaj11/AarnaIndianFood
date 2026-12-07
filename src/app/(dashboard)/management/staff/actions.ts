@@ -11,7 +11,7 @@ const staffSchema = z.object({
   email: z.string().email("Invalid email address"),
   password: z.string().min(6, "Password must be at least 6 characters"),
   role: z.enum(["ADMIN", "MANAGER", "STAFF", "OWNER"]),
-  branchId: z.string().min(1, "Branch assignment is required"),
+  branchId: z.string().optional().nullable(),
   department: z.string().optional().nullable(),
   designation: z.string().optional().nullable(),
 });
@@ -27,7 +27,8 @@ export async function registerStaffMember(prevState: any, formData: FormData) {
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
     const role = formData.get("role") as string;
-    const branchId = formData.get("branchId") as string;
+    const rawBranchId = ((formData.get("branchId") as string) || "").trim();
+    const branchId = rawBranchId || null;
     const phone = ((formData.get("phone") as string) || "").trim() || null;
     const department = (formData.get("department") as string) || null;
     const designation = (formData.get("designation") as string) || null;
@@ -37,6 +38,13 @@ export async function registerStaffMember(prevState: any, formData: FormData) {
       return {
         success: false,
         error: Object.values(validated.error.flatten().fieldErrors).flat().join(", "),
+      };
+    }
+
+    if ((role === "STAFF" || role === "MANAGER") && !branchId) {
+      return {
+        success: false,
+        error: "Branch assignment is required for Staff and Manager roles.",
       };
     }
 
@@ -102,6 +110,12 @@ export async function updateStaffMember(prevState: any, formData: FormData) {
     }
     if (!["ADMIN", "MANAGER", "STAFF", "OWNER"].includes(role)) {
       return { success: false, error: "Invalid role selected." };
+    }
+    if ((role === "STAFF" || role === "MANAGER") && !branchId) {
+      return {
+        success: false,
+        error: "Branch assignment is required for Staff and Manager roles.",
+      };
     }
 
     // Check if another user already has this email

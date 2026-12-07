@@ -61,9 +61,11 @@ export default async function POSPage() {
     console.warn("Could not fetch user printer preferences:", err);
   }
 
+  const isGlobalAdmin = user.role === "ADMIN" || user.role === "OWNER";
+
   // Fetch all products available for this branch or global products (where branchId is null)
   const dbProducts = await prisma.product.findMany({
-    where: user.role === "ADMIN" ? {} : {
+    where: isGlobalAdmin ? {} : {
       OR: [
         { branchId: user.branchId },
         { branchId: null }
@@ -102,12 +104,12 @@ export default async function POSPage() {
   const categories = dbCategories.map((c) => c.name);
   const specifications = dbSpecifications.map((s) => s.name);
 
-  const userBranch = branches.find((b) => b.id === user.branchId);
+  const userBranch = branches.find((b) => b.id === (user.branchId || branches[0]?.id));
   const branchName = userBranch ? userBranch.name : "Aarna Indian Foods";
 
   // Fetch recent invoices (last 10) with full items and customer details
   const dbRecentInvoices = await prisma.invoice.findMany({
-    where: user.role === "ADMIN" ? { delete: false, invoiceStatus: { not: "HELD" } } : {
+    where: isGlobalAdmin ? { delete: false, invoiceStatus: { not: "HELD" } } : {
       branchId: user.branchId || undefined,
       delete: false,
       invoiceStatus: { not: "HELD" }
@@ -148,7 +150,7 @@ export default async function POSPage() {
 
   // Fetch active KOTs (pending/preparing) with their items
   const dbActiveKots = await prisma.kOT.findMany({
-    where: user.role === "ADMIN" ? {
+    where: isGlobalAdmin ? {
       status: { in: ["PENDING", "PREPARING"] }
     } : {
       branchId: user.branchId || undefined,
@@ -178,7 +180,7 @@ export default async function POSPage() {
 
   // Fetch held invoices from DB
   const dbHeldInvoices = await prisma.invoice.findMany({
-    where: user.role === "ADMIN" ? { invoiceStatus: "HELD", delete: false } : {
+    where: isGlobalAdmin ? { invoiceStatus: "HELD", delete: false } : {
       branchId: user.branchId || undefined,
       invoiceStatus: "HELD",
       delete: false
@@ -274,7 +276,7 @@ export default async function POSPage() {
       categories={categories}
       specifications={specifications}
       branches={branches}
-      initialBranchId={user.branchId || ""}
+      initialBranchId={user.branchId || branches[0]?.id || ""}
       branchName={branchName}
       cashierName={user.name}
       role={user.role}

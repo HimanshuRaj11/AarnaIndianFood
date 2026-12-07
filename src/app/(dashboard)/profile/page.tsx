@@ -129,7 +129,11 @@ export default async function ProfilePage() {
                 <MapPin className="w-4 h-4 text-zinc-550 shrink-0" />
                 <div>
                   <span className="text-[9px] text-zinc-500 uppercase font-bold block">Assigned Branch</span>
-                  <span className="text-zinc-200 font-semibold">{user.branch?.name || "Global / Unassigned"}</span>
+                  <span className="text-zinc-200 font-semibold">
+                    {user.role === "ADMIN" || user.role === "OWNER"
+                      ? "All Branches"
+                      : user.branch?.name || "Global / Unassigned"}
+                  </span>
                 </div>
               </div>
 

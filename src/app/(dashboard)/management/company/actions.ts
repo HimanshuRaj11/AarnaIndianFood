@@ -7,8 +7,8 @@ import { revalidatePath } from "next/cache";
 export async function updateCompanyDetails(formData: FormData) {
   try {
     const admin = await getCurrentUser();
-    if (!admin || admin.role !== "ADMIN") {
-      return { success: false, error: "Unauthorized. Only Admin can update company details." };
+    if (!admin || (admin.role !== "ADMIN" && admin.role !== "OWNER")) {
+      return { success: false, error: "Unauthorized. Only Admin or Owner can update company details." };
     }
 
     const name = formData.get("name") as string;

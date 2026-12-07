@@ -82,10 +82,13 @@ export default function StaffTable({
       member.branchName.toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesRole = roleFilter === "ALL" || member.role === roleFilter;
+    const isGlobalController =
+      member.role === "ADMIN" || member.role === "OWNER";
     const matchesBranch =
       branchFilter === "ALL" ||
-      member.branchId === branchFilter ||
-      (branchFilter === "NONE" && !member.branchId);
+      (branchFilter === "GLOBAL"
+        ? isGlobalController || !member.branchId
+        : member.branchId === branchFilter || isGlobalController);
 
     return matchesSearch && matchesRole && matchesBranch;
   });
@@ -133,6 +136,7 @@ export default function StaffTable({
             className="px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-300 focus:outline-none focus:border-amber-500/50"
           >
             <option value="ALL">All Branches</option>
+            <option value="GLOBAL">Global (All Branches Access)</option>
             {branches.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
@@ -241,10 +245,17 @@ export default function StaffTable({
                     {/* Branch & Dept */}
                     <td className="px-6 py-4">
                       <div className="space-y-0.5">
-                        <div className="text-zinc-300 font-medium text-xs flex items-center gap-1.5">
-                          <Building2 className="w-3.5 h-3.5 text-zinc-500" />
-                          <span>{member.branchName}</span>
-                        </div>
+                        {member.role === "ADMIN" || member.role === "OWNER" ? (
+                          <div className="text-amber-400 font-semibold text-xs flex items-center gap-1.5">
+                            <Building2 className="w-3.5 h-3.5 text-amber-500" />
+                            <span>All Branches</span>
+                          </div>
+                        ) : (
+                          <div className="text-zinc-300 font-medium text-xs flex items-center gap-1.5">
+                            <Building2 className="w-3.5 h-3.5 text-zinc-500" />
+                            <span>{member.branchName}</span>
+                          </div>
+                        )}
                         <div className="text-[11px] text-zinc-500">
                           {member.department || "Operations"}
                         </div>

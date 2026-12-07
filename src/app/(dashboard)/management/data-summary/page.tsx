@@ -23,7 +23,9 @@ export default async function DataSummaryPage() {
     },
   };
 
-  if (user.role !== "ADMIN" && user.branchId) {
+  const isGlobalViewer = user.role === "ADMIN" || user.role === "OWNER";
+
+  if (!isGlobalViewer && user.branchId) {
     whereClause.invoice.branchId = user.branchId;
   }
 
@@ -41,7 +43,7 @@ export default async function DataSummaryPage() {
 
   // Get branch header context
   let branchHeaderName = "All Branches (Global)";
-  if (user.role !== "ADMIN" && user.branchId) {
+  if (!isGlobalViewer && user.branchId) {
     const branch = await prisma.branch.findUnique({
       where: { id: user.branchId },
       select: { name: true }
