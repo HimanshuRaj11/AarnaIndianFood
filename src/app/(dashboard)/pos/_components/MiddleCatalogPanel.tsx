@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Search, Gift } from "lucide-react";
 import { usePOSStore } from "@/lib/store";
 
@@ -46,6 +46,15 @@ export default function MiddleCatalogPanel({
 }: MiddleCatalogPanelProps) {
   const company = usePOSStore((state) => state.company);
   const currencySymbol = company?.currencySymbol || "$";
+  const gridContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (focusedProductIndex < 0 || !gridContainerRef.current) return;
+    const focusedCard = gridContainerRef.current.querySelector<HTMLElement>(
+      `[data-catalog-idx="${focusedProductIndex}"]`
+    );
+    focusedCard?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [focusedProductIndex]);
 
   return (
     <div className="lg:col-span-5 flex flex-col h-full bg-zinc-950/20 border border-zinc-900 rounded-2xl p-4 overflow-hidden">
@@ -84,13 +93,21 @@ export default function MiddleCatalogPanel({
       </div>
 
       {/* Catalog Grid */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden pr-1 scrollbar-thin">
+      <div
+        ref={gridContainerRef}
+        className="flex-1 overflow-y-auto overflow-x-hidden pr-1 scrollbar-thin"
+      >
         <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-3 gap-3 p-1 pb-4">
           
           {/* Card at index 0: Custom Complement Card */}
-          <div 
+          <div
+            data-catalog-idx={0}
             onClick={openCustomComplement}
-            className="p-4 bg-amber-500/5 hover:bg-amber-500/10 border border-amber-500/35 hover:border-amber-500 rounded-2xl flex flex-col justify-between min-h-[145px] transition-all cursor-pointer hover:scale-[1.01] relative overflow-hidden group select-none"
+            className={`p-4 bg-amber-500/5 hover:bg-amber-500/10 border rounded-2xl flex flex-col justify-between min-h-[145px] transition-all cursor-pointer relative overflow-hidden group select-none ${
+              focusedProductIndex === 0
+                ? "border-amber-400 shadow-lg shadow-amber-500/20 ring-2 ring-amber-400/60 scale-[1.02]"
+                : "border-amber-500/35 hover:border-amber-500 hover:scale-[1.01]"
+            }`}
           >
             <div className="absolute top-2 right-2 px-1.5 py-0.5 bg-amber-500 text-black text-[9px] font-black rounded-lg uppercase tracking-wide">
               FREE
@@ -113,10 +130,11 @@ export default function MiddleCatalogPanel({
           {filteredProducts.map((product, idx) => (
             <div
               key={product.id}
+              data-catalog-idx={idx + 1}
               onClick={() => product.isAvailable && addToCart(product)}
               className={`p-4 bg-zinc-900 border rounded-2xl flex flex-col justify-between min-h-[145px] transition-all relative overflow-hidden group select-none ${
                 (idx + 1) === focusedProductIndex
-                  ? "border-amber-500 shadow-lg shadow-amber-500/10 ring-1 ring-amber-500/50 scale-[1.02]"
+                  ? "border-amber-500 shadow-lg shadow-amber-500/15 ring-2 ring-amber-500/60 scale-[1.02]"
                   : product.isAvailable 
                     ? "border-zinc-800/80 hover:border-zinc-700 hover:shadow-xl cursor-pointer hover:scale-[1.01]" 
                     : "border-zinc-850 opacity-40 cursor-not-allowed"

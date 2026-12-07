@@ -601,6 +601,10 @@ export default function POSWorkspace({
   // Global keydown listener
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (editingCartItem || showKotModal || showHeldModal || showPrinterSetup) {
+        return;
+      }
+
       const activeEl = document.activeElement;
       const isInputFocused = activeEl && (
         activeEl.tagName === "INPUT" || 
@@ -614,12 +618,17 @@ export default function POSWorkspace({
         return;
       }
 
+      // Index 0 = "+ Custom Item", indices 1..filteredProducts.length = products[0..length-1]
+      const totalGridItems = 1 + filteredProducts.length;
+
       if (e.key === "ArrowDown" || e.key === "ArrowRight") {
         e.preventDefault();
         setFocusedProductIndex((prev) => {
-          if (filteredProducts.length === 0) return -1;
+          if (prev < 0) {
+            return filteredProducts.length > 0 && searchQuery.trim() ? 1 : 0;
+          }
           const next = prev + 1;
-          return next >= filteredProducts.length ? 0 : next;
+          return next >= totalGridItems ? 0 : next;
         });
         return;
       }
@@ -627,17 +636,25 @@ export default function POSWorkspace({
       if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
         e.preventDefault();
         setFocusedProductIndex((prev) => {
-          if (filteredProducts.length === 0) return -1;
+          if (prev < 0) {
+            return totalGridItems - 1;
+          }
           const next = prev - 1;
-          return next < 0 ? filteredProducts.length - 1 : next;
+          return next < 0 ? totalGridItems - 1 : next;
         });
         return;
       }
 
       if (e.key === "Enter") {
-        if (focusedProductIndex >= 0 && focusedProductIndex < filteredProducts.length) {
+        if (focusedProductIndex === 0) {
           e.preventDefault();
-          const prod = filteredProducts[focusedProductIndex];
+          openCustomComplement();
+          return;
+        }
+        const productIdx = focusedProductIndex - 1;
+        if (productIdx >= 0 && productIdx < filteredProducts.length) {
+          e.preventDefault();
+          const prod = filteredProducts[productIdx];
           if (prod.isAvailable) {
             addToCart(prod, false);
           }
@@ -663,7 +680,15 @@ export default function POSWorkspace({
     return () => {
       window.removeEventListener("keydown", handleGlobalKeyDown);
     };
-  }, [filteredProducts, focusedProductIndex]);
+  }, [
+    filteredProducts,
+    focusedProductIndex,
+    searchQuery,
+    editingCartItem,
+    showKotModal,
+    showHeldModal,
+    showPrinterSetup,
+  ]);
 
   const addToCart = (product: ProductItem, isComplement = false) => {
     if (!product.isAvailable) return;
@@ -784,6 +809,7 @@ export default function POSWorkspace({
 
     setBillType("BILL");
     setShowHeldModal(false);
+    setIsDrawerOpen(false);
     setMessage({
       type: "success",
       text: `Loaded held bill: ${order.id}. Modify items/inputs and click 'Update Held' or 'Create Invoice'.`
@@ -828,6 +854,7 @@ export default function POSWorkspace({
     });
 
     setBillType("KOT");
+    setIsDrawerOpen(false);
     setMessage({
       type: "success",
       text: `Loaded KOT #${kot.kotNo} (Table ${kot.tableNo}). Modify items/notes and click 'Update KOT & Print' or switch to bill.`
@@ -868,6 +895,7 @@ export default function POSWorkspace({
     });
 
     setBillType("BILL");
+    setIsDrawerOpen(false);
     setMessage({
       type: "success",
       text: `Loaded recent bill #${inv.invoiceNo}. You can modify and re-issue or print.`
